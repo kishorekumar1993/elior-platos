@@ -232,3 +232,5 @@ class VendorOpsNotifier extends StateNotifier<VendorOpsState> {
 }
 
 final vendorOpsProvider = StateNotifierProvider<VendorOpsNotifier, VendorOpsState>((ref) => VendorOpsNotifier(ref));
+
+final vendorOrderFilterProvider = StateProvider<String>((ref) => 'ACTIVE');

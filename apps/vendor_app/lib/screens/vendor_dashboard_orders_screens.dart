@@ -4,8 +4,8 @@ import '../core/theme.dart';
 import '../providers/vendor_providers.dart';
 
 class VendorDashboardScreen extends ConsumerWidget {
-  final VoidCallback onNavigateToOrders;
-  const VendorDashboardScreen({super.key, required this.onNavigateToOrders});
+  final void Function(int tabIndex) onNavigateToTab;
+  const VendorDashboardScreen({super.key, required this.onNavigateToTab});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,13 +21,17 @@ class VendorDashboardScreen extends ConsumerWidget {
         .where((o) => o['paymentStatus'] == 'SUCCESS' && !['REJECTED', 'CANCELLED'].contains(o['status']))
         .fold<double>(0, (s, o) => s + ((o['totalAmount'] as num?)?.toDouble() ?? 0));
 
+    final lowStockCount = ops.inventory.where((i) => i['isLowStock'] == true || ((i['stock'] as num?) ?? 0) == 0).length;
+
     final kpis = [
-      ('New Orders', '${countStatus('NEW')}', VendorTheme.accent, Icons.notifications_active_outlined),
-      ('Accepted', '${countStatus('ACCEPTED')}', VendorTheme.indigo, Icons.thumb_up_alt_outlined),
-      ('Preparing', '${countStatus('PREPARING')}', VendorTheme.warning, Icons.soup_kitchen_outlined),
-      ('Ready Pickup', '${countStatus('READY FOR PICKUP')}', VendorTheme.teal, Icons.takeout_dining_outlined),
-      ('Completed', '${countStatus('COMPLETED')}', VendorTheme.teal, Icons.check_circle_outline),
-      ('Rejected', '${countStatus('REJECTED')}', VendorTheme.danger, Icons.cancel_outlined),
+      ('Total Today', '${todayOrders.length}', VendorTheme.navy, Icons.receipt_long_rounded, 'ACTIVE'),
+      ('New Orders', '${countStatus('NEW')}', VendorTheme.accent, Icons.notifications_active_rounded, 'NEW'),
+      ('Accepted', '${countStatus('ACCEPTED')}', VendorTheme.indigo, Icons.thumb_up_rounded, 'ACTIVE'),
+      ('Preparing', '${countStatus('PREPARING')}', VendorTheme.warning, Icons.soup_kitchen_rounded, 'ACTIVE'),
+      ('Ready Pickup', '${countStatus('READY FOR PICKUP')}', VendorTheme.teal, Icons.takeout_dining_rounded, 'ACTIVE'),
+      ('Completed', '${countStatus('COMPLETED')}', VendorTheme.teal, Icons.check_circle_rounded, 'HISTORY'),
+      ('Rejected', '${countStatus('REJECTED')}', VendorTheme.danger, Icons.cancel_rounded, 'HISTORY'),
+      ("Today's Sales", '₹${todaySales.toStringAsFixed(0)}', VendorTheme.indigo, Icons.payments_rounded, 'HISTORY'),
     ];
 
     return Scaffold(
@@ -35,6 +39,7 @@ class VendorDashboardScreen extends ConsumerWidget {
         onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
         child: CustomScrollView(
           slivers: [
+            // Kitchen Executive Header
             SliverToBoxAdapter(
               child: Container(
                 padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 18, 22),
@@ -52,9 +57,12 @@ class VendorDashboardScreen extends ConsumerWidget {
                     Row(
                       children: [
                         Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(color: VendorTheme.indigo, borderRadius: BorderRadius.circular(12)),
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF4F46E5)]),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                           child: const Icon(Icons.storefront_rounded, color: Colors.white),
                         ),
                         const SizedBox(width: 12),
@@ -63,11 +71,16 @@ class VendorDashboardScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(vendor['name']?.toString() ?? 'Kitchen Dashboard',
-                                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-                              Text('${vendor['id'] ?? ''} • ${vendor['cafeteriaId'] ?? ''}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 18.5, fontWeight: FontWeight.w800)),
+                              Text('${vendor['id'] ?? ''} • Cafeteria ${vendor['cafeteriaId'] ?? ''}',
                                   style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
                             ],
                           ),
+                        ),
+                        IconButton(
+                          tooltip: 'Refresh Live Data',
+                          onPressed: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
+                          icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -80,52 +93,83 @@ class VendorDashboardScreen extends ConsumerWidget {
                             children: [
                               Icon(Icons.circle, color: Color(0xFF2DD4BF), size: 8),
                               SizedBox(width: 5),
-                              Text('ONLINE', style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 10.5, fontWeight: FontWeight.w800)),
+                              Text('LIVE', style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 10.5, fontWeight: FontWeight.w800)),
                             ],
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 18),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text("TODAY'S REVENUE", style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text('₹${todaySales.toStringAsFixed(0)}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              const Text("ORDERS TODAY", style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 4),
-                              Text('${todayOrders.length}',
-                                  style: const TextStyle(color: Color(0xFF818CF8), fontSize: 28, fontWeight: FontWeight.w900)),
-                            ],
-                          ),
-                        ],
-                      ),
+                    // Quick Actions Bar
+                    Row(
+                      children: [
+                        _QuickActionChip(
+                          icon: Icons.notifications_active_outlined,
+                          label: 'New (${countStatus('NEW')})',
+                          color: VendorTheme.accent,
+                          onTap: () {
+                            ref.read(vendorOrderFilterProvider.notifier).state = 'NEW';
+                            onNavigateToTab(1);
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickActionChip(
+                          icon: Icons.fastfood_outlined,
+                          label: 'Menu (${ops.foodItems.length})',
+                          color: VendorTheme.indigo,
+                          onTap: () => onNavigateToTab(2),
+                        ),
+                        const SizedBox(width: 8),
+                        _QuickActionChip(
+                          icon: Icons.inventory_2_outlined,
+                          label: 'Low Stock ($lowStockCount)',
+                          color: lowStockCount > 0 ? VendorTheme.danger : VendorTheme.teal,
+                          onTap: () => onNavigateToTab(2),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
+
             SliverPadding(
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  if (lowStockCount > 0) ...[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => onNavigateToTab(2),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFECACA)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, color: VendorTheme.danger),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '$lowStockCount menu item(s) are low or out of stock. Tap to restock.',
+                                style: const TextStyle(color: VendorTheme.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right, color: VendorTheme.danger),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
+                  const Text('Today’s Kitchen Metrics',
+                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                  const SizedBox(height: 10),
+
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -133,16 +177,19 @@ class VendorDashboardScreen extends ConsumerWidget {
                       crossAxisCount: 2,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 1.9,
+                      childAspectRatio: 2.05,
                     ),
                     itemCount: kpis.length,
                     itemBuilder: (_, idx) {
-                      final (label, val, col, icon) = kpis[idx];
+                      final (label, val, col, icon, filterKey) = kpis[idx];
                       return InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: onNavigateToOrders,
+                        onTap: () {
+                          ref.read(vendorOrderFilterProvider.notifier).state = filterKey;
+                          onNavigateToTab(1);
+                        },
                         child: Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
@@ -151,9 +198,9 @@ class VendorDashboardScreen extends ConsumerWidget {
                           child: Row(
                             children: [
                               CircleAvatar(
-                                radius: 19,
+                                radius: 18,
                                 backgroundColor: col.withValues(alpha: 0.12),
-                                child: Icon(icon, color: col, size: 19),
+                                child: Icon(icon, color: col, size: 18),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -161,8 +208,11 @@ class VendorDashboardScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(val, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: col)),
-                                    Text(label, style: const TextStyle(fontSize: 11.5, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
+                                    Text(val, style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w900, color: col)),
+                                    Text(label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
                                   ],
                                 ),
                               ),
@@ -176,18 +226,73 @@ class VendorDashboardScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Live Kitchen Queue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
-                      TextButton(onPressed: onNavigateToOrders, child: const Text('All Orders →')),
+                      const Text('Incoming & Active Orders',
+                          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                      TextButton(onPressed: () => onNavigateToTab(1), child: const Text('Full Queue →')),
                     ],
                   ),
-                  ...orders
-                      .where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status']))
-                      .take(5)
-                      .map((o) => _VendorOrderCard(order: o)),
+                  if (orders.where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status'])).isEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.check_circle_outline, size: 40, color: VendorTheme.teal),
+                            const SizedBox(height: 8),
+                            const Text('All caught up!', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                            const SizedBox(height: 4),
+                            const Text('New paid employee orders will appear here in real time.',
+                                textAlign: TextAlign.center, style: TextStyle(color: VendorTheme.muted, fontSize: 12.5)),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    ...orders
+                        .where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status']))
+                        .take(5)
+                        .map((o) => _VendorOrderCard(order: o)),
                 ]),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _QuickActionChip({required this.icon, required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(height: 4),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+            ],
+          ),
         ),
       ),
     );
@@ -202,16 +307,26 @@ class VendorOrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
-  String _filter = 'ACTIVE';
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
     final ops = ref.watch(vendorOpsProvider);
+    final filter = ref.watch(vendorOrderFilterProvider);
+
     final filtered = ops.orders.where((o) {
       final st = o['status'];
-      if (_filter == 'NEW') return st == 'NEW';
-      if (_filter == 'ACTIVE') return ['NEW', 'ACCEPTED', 'PREPARING', 'READY FOR PICKUP'].contains(st);
-      return ['COMPLETED', 'REJECTED', 'CANCELLED'].contains(st);
+      final matchesTab = switch (filter) {
+        'NEW' => st == 'NEW',
+        'ACTIVE' => ['NEW', 'ACCEPTED', 'PREPARING', 'READY FOR PICKUP'].contains(st),
+        _ => ['COMPLETED', 'REJECTED', 'CANCELLED'].contains(st),
+      };
+      if (!matchesTab) return false;
+      if (_search.trim().isEmpty) return true;
+      final q = _search.trim().toLowerCase();
+      return o['id'].toString().toLowerCase().contains(q) ||
+          (o['employeeName']?.toString() ?? '').toLowerCase().contains(q) ||
+          (o['employeeId']?.toString() ?? '').toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
@@ -224,20 +339,30 @@ class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search by Order ID, Employee name or ID...',
+                prefixIcon: Icon(Icons.search_rounded),
+              ),
+              onChanged: (v) => setState(() => _search = v),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'NEW', label: Text('New')),
                 ButtonSegment(value: 'ACTIVE', label: Text('In Kitchen')),
                 ButtonSegment(value: 'HISTORY', label: Text('History')),
               ],
-              selected: {_filter},
-              onSelectionChanged: (s) => setState(() => _filter = s.first),
+              selected: {filter},
+              onSelectionChanged: (s) => ref.read(vendorOrderFilterProvider.notifier).state = s.first,
             ),
           ),
           Expanded(
             child: filtered.isEmpty
-                ? const Center(child: Text('No orders in this queue.', style: TextStyle(color: VendorTheme.muted)))
+                ? const Center(child: Text('No orders match this filter.', style: TextStyle(color: VendorTheme.muted)))
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: filtered.length,
@@ -262,6 +387,28 @@ class _VendorOrderCard extends ConsumerWidget {
       'READY FOR PICKUP' || 'COMPLETED' => VendorTheme.teal,
       _ => VendorTheme.danger,
     };
+  }
+
+  void _showTimeline(BuildContext context) {
+    final history = List<Map<String, dynamic>>.from(order['statusHistory'] ?? []);
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        padding: const EdgeInsets.all(18),
+        shrinkWrap: true,
+        children: [
+          Text('Order ${order['id']} Timeline', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          ...history.map((h) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.check_circle, color: VendorTheme.teal, size: 18),
+                title: Text(h['status'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${h['note'] ?? ''}\n${h['timestamp']}'),
+              )),
+        ],
+      ),
+    );
   }
 
   Future<void> _rejectWithReason(BuildContext context, WidgetRef ref) async {
@@ -359,10 +506,20 @@ class _VendorOrderCard extends ConsumerWidget {
                     Text('• Slot ${order['pickupSlot']}', style: const TextStyle(fontSize: 12, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
                   ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: statusCol, borderRadius: BorderRadius.circular(20)),
-                  child: Text(status, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5)),
+                Row(
+                  children: [
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Status Timeline',
+                      onPressed: () => _showTimeline(context),
+                      icon: const Icon(Icons.timeline_rounded, size: 18, color: VendorTheme.muted),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: statusCol, borderRadius: BorderRadius.circular(20)),
+                      child: Text(status, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5)),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -376,9 +533,11 @@ class _VendorOrderCard extends ConsumerWidget {
                   children: [
                     const Icon(Icons.person_outline, size: 16, color: VendorTheme.muted),
                     const SizedBox(width: 6),
-                    Text(
-                      '${order['employeeName']} (${order['employeeId']}) • ${order['department']}',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: VendorTheme.navy),
+                    Expanded(
+                      child: Text(
+                        '${order['employeeName']} (${order['employeeId']}) • ${order['department']}',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: VendorTheme.navy),
+                      ),
                     ),
                   ],
                 ),

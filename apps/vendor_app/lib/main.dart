@@ -33,7 +33,7 @@ class EliorVendorApp extends ConsumerWidget {
               color: const Color(0xFFE2E8F0),
               child: Center(
                 child: Container(
-                  width: 480,
+                  width: 560,
                   height: constraints.maxHeight,
                   decoration: BoxDecoration(
                     color: VendorTheme.bg,
@@ -70,7 +70,7 @@ class _VendorShellState extends State<VendorShell> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      VendorDashboardScreen(onNavigateToOrders: () => setState(() => _index = 1)),
+      VendorDashboardScreen(onNavigateToTab: (tab) => setState(() => _index = tab)),
       const VendorOrdersScreen(),
       const VendorFoodInventoryScreen(),
       const VendorReportsScreen(),
