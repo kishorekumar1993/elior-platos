@@ -44,10 +44,11 @@ async function resolveFirebaseMode() {
     return false;
   }
 
+  const hasEnvJson = Boolean((process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim());
   const serviceAccountAbs = env.firebaseServiceAccountPath
     ? path.resolve(process.cwd(), env.firebaseServiceAccountPath)
     : '';
-  const hasServiceAccount = Boolean(serviceAccountAbs && fs.existsSync(serviceAccountAbs));
+  const hasServiceAccount = hasEnvJson || Boolean(serviceAccountAbs && fs.existsSync(serviceAccountAbs));
 
   let emulatorReachable = false;
   if (process.env.FIRESTORE_EMULATOR_HOST) {
@@ -77,12 +78,23 @@ function initFirebase({ force = false, serviceAccountAbs = '', hasServiceAccount
     return admin;
   }
 
+  const envJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   const resolvedPath =
     serviceAccountAbs ||
     (env.firebaseServiceAccountPath ? path.resolve(process.cwd(), env.firebaseServiceAccountPath) : '');
   const saExists = hasServiceAccount || Boolean(resolvedPath && fs.existsSync(resolvedPath));
 
-  if (saExists) {
+  if (envJson) {
+    const serviceAccount = JSON.parse(envJson);
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount),
+      projectId: serviceAccount.project_id || env.firebaseProjectId,
+      storageBucket: env.firebaseStorageBucket,
+    });
+    firebaseInitialized = true;
+    firebaseActive = true;
+    logger.info('Firebase Admin SDK initialized from FIREBASE_SERVICE_ACCOUNT_JSON');
+  } else if (saExists) {
     const raw = fs.readFileSync(resolvedPath, 'utf8').trim();
     if (!raw) {
       throw new Error(`Service account file is empty: ${resolvedPath}. Paste the Firebase private key JSON or switch DATA_MODE=auto.`);
