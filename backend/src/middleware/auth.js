@@ -2,6 +2,7 @@ const { initFirebase, isFirebaseActive, admin } = require('../config/firebase');
 const { verifyAccessToken } = require('../utils/tokenHelper');
 const { UnauthorizedError, ForbiddenError } = require('../utils/errors');
 const { getDb } = require('../repositories/firestoreClient');
+const cache = require('../utils/cache');
 
 async function resolveUserFromToken(token) {
   initFirebase();
@@ -27,23 +28,33 @@ async function resolveUserFromToken(token) {
   }
 
   const db = getDb();
-  const userDoc = await db.collection('users').doc(decoded.uid).get();
-  if (!userDoc.exists) {
-    throw new UnauthorizedError('User account no longer exists');
+  const userCacheKey = `auth:user:${decoded.uid}`;
+  let user = cache.get(userCacheKey);
+  if (!user) {
+    const userDoc = await db.collection('users').doc(decoded.uid).get();
+    if (!userDoc.exists) {
+      throw new UnauthorizedError('User account no longer exists');
+    }
+    user = { id: userDoc.id, ...userDoc.data() };
+    cache.set(userCacheKey, user, 15 * 1000);
   }
 
-  const user = { id: userDoc.id, ...userDoc.data() };
   if (user.status !== 'ACTIVE') {
     throw new ForbiddenError('Account is inactive or awaiting approval');
   }
 
   // If vendor user, validate vendor record is active and approved
   if (user.role === 'VENDOR' && user.vendorId) {
-    const vendorDoc = await db.collection('vendors').doc(user.vendorId).get();
-    if (!vendorDoc.exists) {
-      throw new ForbiddenError('Vendor profile not found');
+    const vendorCacheKey = `auth:vendor:${user.vendorId}`;
+    let vendor = cache.get(vendorCacheKey);
+    if (!vendor) {
+      const vendorDoc = await db.collection('vendors').doc(user.vendorId).get();
+      if (!vendorDoc.exists) {
+        throw new ForbiddenError('Vendor profile not found');
+      }
+      vendor = vendorDoc.data();
+      cache.set(vendorCacheKey, vendor, 15 * 1000);
     }
-    const vendor = vendorDoc.data();
     if (vendor.approvalStatus !== 'APPROVED' || vendor.status !== 'ACTIVE') {
       throw new ForbiddenError('Vendor account is not approved or active');
     }

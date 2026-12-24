@@ -74,24 +74,28 @@ async function createOrder(payload, actor) {
   const modifiedFoodItems = [];
 
   const txResult = await db.runTransaction(async (tx) => {
-    // PHASE 1: ALL FIRESTORE READS MUST OCCUR BEFORE ANY WRITES
+    // PHASE 1: ALL FIRESTORE READS MUST OCCUR BEFORE ANY WRITES (PARALLELIZED)
     const uniqueFoodIds = [...new Set(requestedItems.map((i) => i.foodItemId))];
     const foodRefs = new Map();
     const foodDocs = new Map();
     const invRefs = new Map();
     const invDocs = new Map();
 
-    for (const fId of uniqueFoodIds) {
-      const fRef = db.collection('food_items').doc(fId);
-      const fSnap = await tx.get(fRef);
+    const fetchedPairs = await Promise.all(
+      uniqueFoodIds.map(async (fId) => {
+        const fRef = db.collection('food_items').doc(fId);
+        const iRef = db.collection('inventory').doc(fId);
+        const [fSnap, iSnap] = await Promise.all([tx.get(fRef), tx.get(iRef)]);
+        return { fId, fRef, fSnap, iRef, iSnap };
+      })
+    );
+
+    for (const { fId, fRef, fSnap, iRef, iSnap } of fetchedPairs) {
       if (!fSnap.exists) {
         throw new NotFoundError(`Food item ${fId} not found`);
       }
       foodRefs.set(fId, fRef);
       foodDocs.set(fId, { id: fSnap.id, ...fSnap.data() });
-
-      const iRef = db.collection('inventory').doc(fId);
-      const iSnap = await tx.get(iRef);
       invRefs.set(fId, iRef);
       invDocs.set(fId, iSnap.exists ? iSnap.data() : null);
     }
@@ -148,11 +152,9 @@ async function createOrder(payload, actor) {
     }
 
     const vendorRef = db.collection('vendors').doc(resolvedVendorId);
-    const vendorSnap = await tx.get(vendorRef);
-    const vendor = vendorSnap.exists ? vendorSnap.data() : { name: 'Cafeteria Kitchen' };
-
     const counterRef = db.collection('meta').doc('order_counter');
-    const counterSnap = await tx.get(counterRef);
+    const [vendorSnap, counterSnap] = await Promise.all([tx.get(vendorRef), tx.get(counterRef)]);
+    const vendor = vendorSnap.exists ? vendorSnap.data() : { name: 'Cafeteria Kitchen' };
     const nextSeq = (counterSnap.exists ? counterSnap.data().seq || 10000 : 10000) + 1;
 
     // PHASE 2: ALL FIRESTORE WRITES
@@ -281,7 +283,7 @@ async function createOrder(payload, actor) {
 
   if (txResult.order.status === 'NEW') {
     emitOrderEvent('order.created', txResult.order);
-    await eventBus.publish('ORDER_CREATED', {
+    void eventBus.publish('ORDER_CREATED', {
       orderId: txResult.order.id,
       orderNumber: txResult.order.orderNumber,
       userId: txResult.order.userId,

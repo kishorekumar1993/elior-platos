@@ -15,16 +15,17 @@ async function getReportsOverview(actor, filters = {}) {
   } else if (filters.vendorId) {
     ordersQuery = ordersQuery.where('vendorId', '==', filters.vendorId);
   }
-  const ordersSnap = await ordersQuery.get();
+  const [ordersSnap, usersSnap, vendorsSnap, cafsSnap, foodSnap] = await Promise.all([
+    ordersQuery.get(),
+    db.collection('users').get(),
+    db.collection('vendors').get(),
+    db.collection('cafeterias').get(),
+    db.collection('food_items').get(),
+  ]);
   let orders = ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (filters.cafeteriaId) {
     orders = orders.filter((o) => o.cafeteriaId === filters.cafeteriaId);
   }
-
-  const usersSnap = await db.collection('users').get();
-  const vendorsSnap = await db.collection('vendors').get();
-  const cafsSnap = await db.collection('cafeterias').get();
-  const foodSnap = await db.collection('food_items').get();
 
   const employeesCount = usersSnap.docs.filter((d) => d.data().role === 'EMPLOYEE').length;
   const activeVendorsCount = vendorsSnap.docs.filter((d) => d.data().status === 'ACTIVE').length;

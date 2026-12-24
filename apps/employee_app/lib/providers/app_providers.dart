@@ -69,10 +69,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
             },
           );
 
-      final fcmToken = await RealtimeService.initFcmSafely();
-      if (fcmToken != null) {
-        api.dio.post('/auth/fcm-token', data: {'token': fcmToken}).catchError((_) => Response(requestOptions: RequestOptions()));
-      }
+      // Register FCM in background without blocking login
+      RealtimeService.initFcmSafely().then((fcmToken) {
+        if (fcmToken != null) {
+          api.dio.post('/auth/fcm-token', data: {'token': fcmToken}).catchError(
+            (_) => Response(requestOptions: RequestOptions()),
+          );
+        }
+      });
 
       await Future.wait([
         ref.read(catalogProvider.notifier).loadInitial(user['cafeteriaId']),
@@ -162,16 +166,23 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
       final responses = await Future.wait([
         api.dio.get('/cafeterias'),
         api.dio.get('/categories'),
+        api.dio.get('/food-items', queryParameters: {
+          if (defaultCafeteriaId != null) 'cafeteriaId': defaultCafeteriaId,
+        }),
       ]);
       final cafs = List<Map<String, dynamic>>.from(responses[0].data['data']);
       final cats = List<Map<String, dynamic>>.from(responses[1].data['data']);
+      final items = List<Map<String, dynamic>>.from(responses[2].data['data']);
       final activeCafId = defaultCafeteriaId ?? (cafs.isNotEmpty ? cafs.first['id'] : null);
       state = state.copyWith(
         cafeterias: cafs,
         categories: cats,
+        foodItems: items,
         selectedCafeteriaId: activeCafId,
       );
-      await refreshFoodItems();
+      if (defaultCafeteriaId == null && activeCafId != null) {
+        await refreshFoodItems();
+      }
     } finally {
       state = state.copyWith(loading: false);
     }

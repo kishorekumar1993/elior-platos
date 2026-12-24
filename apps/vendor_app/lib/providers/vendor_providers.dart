@@ -55,10 +55,14 @@ class VendorAuthNotifier extends StateNotifier<VendorAuthState> {
             onOrderEvent: (_) => ref.read(vendorOpsProvider.notifier).refreshAll(),
           );
 
-      final fcm = await VendorRealtimeService.initFcmSafely();
-      if (fcm != null) {
-        api.dio.post('/auth/fcm-token', data: {'token': fcm}).catchError((_) => Response(requestOptions: RequestOptions()));
-      }
+      // Register FCM in background without blocking login
+      VendorRealtimeService.initFcmSafely().then((fcm) {
+        if (fcm != null) {
+          api.dio.post('/auth/fcm-token', data: {'token': fcm}).catchError(
+            (_) => Response(requestOptions: RequestOptions()),
+          );
+        }
+      });
 
       await ref.read(vendorOpsProvider.notifier).refreshAll();
       return true;

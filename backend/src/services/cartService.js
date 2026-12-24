@@ -26,10 +26,14 @@ async function getCart(userId) {
     };
   }
   const cart = snap.data();
+  const rawItems = cart.items || [];
+  const foodSnaps = await Promise.all(
+    rawItems.map((item) => db.collection('food_items').doc(item.foodItemId).get())
+  );
   const enrichedItems = [];
-  for (const item of cart.items || []) {
-    const foodSnap = await db.collection('food_items').doc(item.foodItemId).get();
-    if (!foodSnap.exists) continue;
+  rawItems.forEach((item, idx) => {
+    const foodSnap = foodSnaps[idx];
+    if (!foodSnap || !foodSnap.exists) return;
     const food = foodSnap.data();
     const extraSum = (item.customizations || []).reduce((s, c) => s + Number(c.extraPrice || 0), 0);
     const unitPrice = Number((food.price + extraSum).toFixed(2));
@@ -44,7 +48,7 @@ async function getCart(userId) {
       unitPrice,
       lineTotal,
     });
-  }
+  });
   const totals = computeCartTotals(enrichedItems);
   return {
     id: userId,

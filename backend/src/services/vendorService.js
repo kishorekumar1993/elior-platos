@@ -4,6 +4,7 @@ const BaseRepository = require('../repositories/baseRepository');
 const auditRepo = require('../repositories/auditRepository');
 const { getDb } = require('../repositories/firestoreClient');
 const { syncFirebaseAuthUser } = require('../config/firebase');
+const cache = require('../utils/cache');
 const { NotFoundError, ConflictError } = require('../utils/errors');
 
 const vendorRepo = new BaseRepository('vendors');
@@ -98,6 +99,8 @@ async function updateVendor(id, data, actor) {
   const existing = await getVendorById(id);
   const { password, ...updatePayload } = data;
   const updated = await vendorRepo.update(id, updatePayload);
+  cache.invalidatePrefix(`auth:vendor:${id}`);
+  if (existing.userId) cache.invalidatePrefix(`auth:user:${existing.userId}`);
 
   if (existing.userId && (data.status || data.cafeteriaId || data.name)) {
     const db = getDb();

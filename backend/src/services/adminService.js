@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const { getDb } = require('../repositories/firestoreClient');
 const { syncFirebaseAuthUser } = require('../config/firebase');
+const cache = require('../utils/cache');
 const auditRepo = require('../repositories/auditRepository');
 const { sanitizeUser } = require('./authService');
 const { ConflictError, NotFoundError } = require('../utils/errors');
@@ -84,6 +85,7 @@ async function updateUser(id, data, actor) {
   if (!snap.exists) throw new NotFoundError('User not found');
 
   await ref.update({ ...data, updatedAt: new Date().toISOString() });
+  cache.invalidatePrefix(`auth:user:${id}`);
   const updated = await ref.get();
 
   await auditRepo.record({
