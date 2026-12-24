@@ -28,17 +28,17 @@ jobs:
       - name: Build Admin Web Dashboard (React)
         working-directory: apps/admin_dashboard
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://elior-platos.onrender.com' }}
           VITE_BASE_PATH: /elior-platos/
         run: npm ci && npm run build && cp dist/index.html dist/404.html
 
       - name: Build Employee Web App (Flutter Web)
         working-directory: apps/employee_app
-        run: flutter pub get && flutter build web --release --base-href /elior-platos/employee/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+        run: flutter pub get && flutter build web --release --base-href /elior-platos/employee/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'https://elior-platos.onrender.com' }}
 
       - name: Build Vendor Web App (Flutter Web)
         working-directory: apps/vendor_app
-        run: flutter pub get && flutter build web --release --base-href /elior-platos/vendor/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+        run: flutter pub get && flutter build web --release --base-href /elior-platos/vendor/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'https://elior-platos.onrender.com' }}
 
       - name: Combine All 3 Web Apps for GitHub Pages
         run: |
@@ -63,10 +63,10 @@ jobs:
           channel: stable
       - name: Build Employee APK
         working-directory: apps/employee_app
-        run: flutter pub get && flutter build apk --release --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://10.0.2.2:4000' }}
+        run: flutter pub get && flutter build apk --release --dart-define=API_URL=${{ vars.VITE_API_URL || 'https://elior-platos.onrender.com' }}
       - name: Build Vendor APK
         working-directory: apps/vendor_app
-        run: flutter pub get && flutter build apk --release --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://10.0.2.2:4000' }}
+        run: flutter pub get && flutter build apk --release --dart-define=API_URL=${{ vars.VITE_API_URL || 'https://elior-platos.onrender.com' }}
       - uses: actions/upload-artifact@v4
         with:
           name: elior-platos-apks

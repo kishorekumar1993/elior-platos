@@ -7,6 +7,7 @@ const openApiSpec = {
       'Centralized REST API for Corporate Cafeteria Food Ordering & Management Platform (Employee App, Vendor App, Admin Dashboard).',
   },
   servers: [
+    { url: 'https://elior-platos.onrender.com', description: 'Production Server (Render)' },
     { url: 'http://localhost:4000', description: 'Local Server' },
   ],
   components: {
