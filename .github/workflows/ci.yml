@@ -1,0 +1,40 @@
+name: ELIOR PLATOS CI/CD
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: backend
+        run: npm ci && npm test
+
+  admin-dashboard-build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: apps/admin_dashboard
+        run: npm ci && npm run build && npm test
+
+  flutter-apps-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - working-directory: apps/employee_app
+        run: flutter pub get && flutter analyze && flutter test
+      - working-directory: apps/vendor_app
+        run: flutter pub get && flutter analyze && flutter test

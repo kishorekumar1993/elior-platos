@@ -1,0 +1,5 @@
+3. How to Run the Full Demo Locally
+Backend: cd d:\Project\Elior\elior-platos\backend && npm start (http://localhost:4000, Swagger at /api-docs)
+Admin Web: cd d:\Project\Elior\elior-platos\apps\admin_dashboard && npm run dev (http://localhost:5173 — click Demo Admin)
+Employee App: cd d:\Project\Elior\elior-platos\apps\employee_app && flutter run (click Aarav (EMP1001))
+Vendor App: cd d:\Project\Elior\elior-platos\apps\vendor_app && flutter run (click Spice Route (VEN001))

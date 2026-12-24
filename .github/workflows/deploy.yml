@@ -1,0 +1,73 @@
+name: ELIOR PLATOS Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-admin-pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build Admin Dashboard
+        working-directory: apps/admin_dashboard
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+        run: npm ci && npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/admin_dashboard/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-flutter-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build Employee APK
+        working-directory: apps/employee_app
+        run: flutter pub get && flutter build apk --release
+      - name: Build Vendor APK
+        working-directory: apps/vendor_app
+        run: flutter pub get && flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elior-platos-apks
+          path: |
+            apps/employee_app/build/app/outputs/flutter-apk/app-release.apk
+            apps/vendor_app/build/app/outputs/flutter-apk/app-release.apk
+
+  deploy-backend-cloud-run:
+    if: ${{ secrets.GCP_SA_KEY != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build and Deploy to Cloud Run
+        run: |
+          gcloud builds submit --tag gcr.io/${{ secrets.GCP_PROJECT_ID }}/elior-platos-api ./backend
+          gcloud run deploy elior-platos-api \
+            --image gcr.io/${{ secrets.GCP_PROJECT_ID }}/elior-platos-api \
+            --platform managed \
+            --region asia-south1 \
+            --allow-unauthenticated \
+            --set-env-vars DATA_MODE=firebase,NODE_ENV=production

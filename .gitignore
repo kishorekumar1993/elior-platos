@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.env
+*.log
+password.txt
+serviceAccountKey.json
+*firebase-adminsdk*.json
+backend/data/
+backend/uploads/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+apps/*/.dart_tool/
+apps/*/build/
