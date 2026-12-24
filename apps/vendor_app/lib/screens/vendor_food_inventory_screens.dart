@@ -12,6 +12,7 @@ class VendorFoodInventoryScreen extends ConsumerStatefulWidget {
 
 class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryScreen> {
   String _foodSearch = '';
+  String _invSearch = '';
   String? _selectedCategoryId;
   String _invFilter = 'ALL'; // ALL | LOW | OUT
 
@@ -290,11 +291,16 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
 
     final lowCount = ops.inventory.where((i) => i['isLowStock'] == true && ((i['stock'] as num?) ?? 0) > 0).length;
     final outCount = ops.inventory.where((i) => ((i['stock'] as num?) ?? 0) == 0).length;
+    final foodById = {for (final f in ops.foodItems) f['id'].toString(): f};
 
     final filteredInv = ops.inventory.where((inv) {
       final s = (inv['stock'] as num?)?.toInt() ?? 0;
-      if (_invFilter == 'OUT') return s == 0;
-      if (_invFilter == 'LOW') return inv['isLowStock'] == true || s == 0;
+      if (_invFilter == 'OUT' && s != 0) return false;
+      if (_invFilter == 'LOW' && !(inv['isLowStock'] == true || s == 0)) return false;
+      if (_invSearch.trim().isNotEmpty) {
+        final q = _invSearch.trim().toLowerCase();
+        if (!inv['foodName'].toString().toLowerCase().contains(q)) return false;
+      }
       return true;
     }).toList();
 
@@ -451,102 +457,204 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
             ),
 
             // TAB 2: LIVE INVENTORY
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(child: Text('All (${ops.inventory.length})')),
+            RefreshIndicator(
+              onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
+              child: Column(
+                children: [
+                  // Interactive Summary KPI Strip
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        _InvSummaryCard(
+                          label: 'All Items',
+                          count: ops.inventory.length,
+                          icon: Icons.inventory_2_rounded,
+                          color: VendorTheme.indigo,
                           selected: _invFilter == 'ALL',
-                          onSelected: (_) => setState(() => _invFilter = 'ALL'),
+                          onTap: () => setState(() => _invFilter = 'ALL'),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(child: Text('Low (${lowCount + outCount})')),
+                        const SizedBox(width: 8),
+                        _InvSummaryCard(
+                          label: 'Low Stock',
+                          count: lowCount + outCount,
+                          icon: Icons.warning_amber_rounded,
+                          color: VendorTheme.warning,
                           selected: _invFilter == 'LOW',
-                          onSelected: (_) => setState(() => _invFilter = 'LOW'),
+                          onTap: () => setState(() => _invFilter = 'LOW'),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: Center(child: Text('Out ($outCount)')),
+                        const SizedBox(width: 8),
+                        _InvSummaryCard(
+                          label: 'Out of Stock',
+                          count: outCount,
+                          icon: Icons.remove_shopping_cart_rounded,
+                          color: VendorTheme.danger,
                           selected: _invFilter == 'OUT',
-                          onSelected: (_) => setState(() => _invFilter = 'OUT'),
+                          onTap: () => setState(() => _invFilter = 'OUT'),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: filteredInv.isEmpty
-                      ? const Center(child: Text('No inventory items in this filter.', style: TextStyle(color: VendorTheme.muted)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filteredInv.length,
-                          itemBuilder: (_, idx) {
-                            final inv = filteredInv[idx];
-                            final int stock = (inv['stock'] as num?)?.toInt() ?? 0;
-                            final bool low = inv['isLowStock'] == true || stock == 0;
-                            final double ratio = (stock / 50).clamp(0.0, 1.0);
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Search inventory items...',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
+                      onChanged: (v) => setState(() => _invSearch = v),
+                    ),
+                  ),
+                  Expanded(
+                    child: filteredInv.isEmpty
+                        ? ListView(
+                            children: const [
+                              SizedBox(height: 80),
+                              Center(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Text(inv['foodName'].toString(),
-                                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                        ),
-                                        IconButton(
-                                          visualDensity: VisualDensity.compact,
-                                          tooltip: 'Stock Update History',
-                                          onPressed: () => _showStockHistory(context, inv),
-                                          icon: const Icon(Icons.history_rounded, size: 19, color: VendorTheme.muted),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: low ? const Color(0xFFFEF2F2) : VendorTheme.tealLight,
-                                            borderRadius: BorderRadius.circular(20),
-                                          ),
-                                          child: Text(
-                                            stock == 0 ? 'OUT OF STOCK' : (low ? 'LOW: $stock' : 'IN STOCK: $stock'),
-                                            style: TextStyle(
-                                              color: low ? VendorTheme.danger : VendorTheme.teal,
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 11,
+                                    Icon(Icons.inventory_2_outlined, size: 42, color: VendorTheme.muted),
+                                    SizedBox(height: 10),
+                                    Text(
+                                      'No inventory items match this filter.',
+                                      style: TextStyle(color: VendorTheme.muted, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                            itemCount: filteredInv.length,
+                            itemBuilder: (_, idx) {
+                              final inv = filteredInv[idx];
+                              final int stock = (inv['stock'] as num?)?.toInt() ?? 0;
+                              final int threshold = (inv['lowStockThreshold'] as num?)?.toInt() ?? 5;
+                              final bool isOut = stock == 0;
+                              final bool isLow = inv['isLowStock'] == true || isOut;
+                              final Color statusColor = isOut
+                                  ? VendorTheme.danger
+                                  : (isLow ? VendorTheme.warning : VendorTheme.teal);
+                              final double ratio = (stock / 50).clamp(0.0, 1.0);
+                              final food = foodById[inv['foodItemId'].toString()];
+                              final img = food?['imageUrl']?.toString() ?? '';
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: isOut
+                                        ? VendorTheme.danger.withValues(alpha: 0.4)
+                                        : (isLow ? VendorTheme.warning.withValues(alpha: 0.45) : VendorTheme.border),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(12),
+                                            child: Container(
+                                              width: 52,
+                                              height: 52,
+                                              color: VendorTheme.indigoLight,
+                                              child: img.isNotEmpty
+                                                  ? Image.network(
+                                                      img,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (_, __, ___) =>
+                                                          const Icon(Icons.fastfood_rounded, color: VendorTheme.indigo),
+                                                    )
+                                                  : const Icon(Icons.fastfood_rounded, color: VendorTheme.indigo),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: LinearProgressIndicator(
-                                        value: ratio,
-                                        minHeight: 7,
-                                        backgroundColor: VendorTheme.bg,
-                                        color: stock == 0 ? VendorTheme.danger : (low ? VendorTheme.warning : VendorTheme.teal),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  inv['foodName'].toString(),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                    color: VendorTheme.navy,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Row(
+                                                  children: [
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: statusColor.withValues(alpha: 0.12),
+                                                        borderRadius: BorderRadius.circular(20),
+                                                      ),
+                                                      child: Text(
+                                                        isOut ? 'OUT OF STOCK' : (isLow ? 'LOW STOCK' : 'HEALTHY'),
+                                                        style: TextStyle(
+                                                          color: statusColor,
+                                                          fontWeight: FontWeight.w800,
+                                                          fontSize: 10,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Text(
+                                                      'Alert ≤ $threshold',
+                                                      style: const TextStyle(
+                                                        fontSize: 11,
+                                                        color: VendorTheme.muted,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                '$stock',
+                                                style: TextStyle(
+                                                  fontSize: 22,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: statusColor,
+                                                ),
+                                              ),
+                                              const Text(
+                                                'units',
+                                                style: TextStyle(fontSize: 10.5, color: VendorTheme.muted, fontWeight: FontWeight.w600),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: OutlinedButton(
-                                            onPressed: () async {
+                                      const SizedBox(height: 10),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: LinearProgressIndicator(
+                                          value: ratio,
+                                          minHeight: 7,
+                                          backgroundColor: VendorTheme.bg,
+                                          color: statusColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                        children: [
+                                          _StockQuickBtn(
+                                            label: '-1',
+                                            color: VendorTheme.danger,
+                                            onTap: () async {
                                               final err = await ref
                                                   .read(vendorOpsProvider.notifier)
                                                   .adjustInventory(inv['foodItemId'].toString(), -1, 'Kitchen reduction');
@@ -554,47 +662,139 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                                                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
                                               }
                                             },
-                                            child: const Text('-1'),
                                           ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: OutlinedButton(
-                                            onPressed: () => ref
+                                          const SizedBox(width: 6),
+                                          _StockQuickBtn(
+                                            label: '+5',
+                                            color: VendorTheme.teal,
+                                            onTap: () => ref
                                                 .read(vendorOpsProvider.notifier)
                                                 .adjustInventory(inv['foodItemId'].toString(), 5, 'Restocked +5'),
-                                            child: const Text('+5'),
                                           ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: OutlinedButton(
-                                            onPressed: () => ref
+                                          const SizedBox(width: 6),
+                                          _StockQuickBtn(
+                                            label: '+15',
+                                            color: VendorTheme.teal,
+                                            onTap: () => ref
                                                 .read(vendorOpsProvider.notifier)
                                                 .adjustInventory(inv['foodItemId'].toString(), 15, 'Restocked +15'),
-                                            child: const Text('+15'),
                                           ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          flex: 2,
-                                          child: ElevatedButton(
+                                          const Spacer(),
+                                          IconButton(
+                                            tooltip: 'Stock Update History',
+                                            onPressed: () => _showStockHistory(context, inv),
+                                            icon: const Icon(Icons.history_rounded, color: VendorTheme.muted),
+                                          ),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                            ),
                                             onPressed: () => _showCustomStockDialog(context, inv),
-                                            child: const Text('Adjust'),
+                                            icon: const Icon(Icons.tune_rounded, size: 16),
+                                            label: const Text('Adjust'),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-              ],
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InvSummaryCard extends StatelessWidget {
+  final String label;
+  final int count;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _InvSummaryCard({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.1) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? color : VendorTheme.border,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(icon, color: color, size: 16),
+                  Text(
+                    '$count',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: VendorTheme.navy),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StockQuickBtn extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _StockQuickBtn({required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: color),
         ),
       ),
     );
