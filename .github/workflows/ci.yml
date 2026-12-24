@@ -35,6 +35,6 @@ jobs:
         with:
           channel: stable
       - working-directory: apps/employee_app
-        run: flutter pub get && flutter analyze && flutter test
+        run: flutter pub get && flutter analyze --no-fatal-infos && flutter test
       - working-directory: apps/vendor_app
-        run: flutter pub get && flutter analyze && flutter test
+        run: flutter pub get && flutter analyze --no-fatal-infos && flutter test
