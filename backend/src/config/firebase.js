@@ -86,7 +86,10 @@ function initFirebase({ force = false, serviceAccountAbs = '', hasServiceAccount
   const saExists = hasServiceAccount || Boolean(resolvedPath && fs.existsSync(resolvedPath));
 
   if (envJson) {
-    const serviceAccount = JSON.parse(envJson);
+    const decodedJson = envJson.startsWith('{')
+      ? envJson
+      : Buffer.from(envJson, 'base64').toString('utf8');
+    const serviceAccount = JSON.parse(decodedJson);
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
       projectId: serviceAccount.project_id || env.firebaseProjectId,
