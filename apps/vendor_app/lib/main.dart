@@ -23,6 +23,36 @@ class EliorVendorApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: VendorTheme.light,
       home: auth.isAuthenticated ? const VendorShell() : const VendorLoginScreen(),
+      builder: (context, child) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth <= 540) {
+              return child ?? const SizedBox.shrink();
+            }
+            return Container(
+              color: const Color(0xFFE2E8F0),
+              child: Center(
+                child: Container(
+                  width: 480,
+                  height: constraints.maxHeight,
+                  decoration: BoxDecoration(
+                    color: VendorTheme.bg,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 32,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: child,
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

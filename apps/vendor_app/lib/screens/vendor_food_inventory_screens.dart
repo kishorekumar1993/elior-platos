@@ -6,22 +6,31 @@ import '../providers/vendor_providers.dart';
 class VendorFoodInventoryScreen extends ConsumerWidget {
   const VendorFoodInventoryScreen({super.key});
 
-  Future<void> _showAddFoodModal(BuildContext context, WidgetRef ref, List<Map<String, dynamic>> categories) async {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final ingredientsCtrl = TextEditingController();
-    final imageCtrl = TextEditingController();
-    final priceCtrl = TextEditingController(text: '120');
-    final stockCtrl = TextEditingController(text: '25');
-    final prepCtrl = TextEditingController(text: '15');
-    String catId = categories.isNotEmpty ? categories.first['id'].toString() : 'CAT-LN';
-    bool isVeg = true;
+  Future<void> _showFoodModal(
+    BuildContext context,
+    WidgetRef ref,
+    List<Map<String, dynamic>> categories, {
+    Map<String, dynamic>? existing,
+  }) async {
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final descCtrl = TextEditingController(text: existing?['description']?.toString() ?? '');
+    final ingredientsCtrl = TextEditingController(
+      text: existing != null ? List<String>.from(existing['ingredients'] ?? []).join(', ') : '',
+    );
+    final imageCtrl = TextEditingController(text: existing?['imageUrl']?.toString() ?? '');
+    final priceCtrl = TextEditingController(text: existing?['price']?.toString() ?? '120');
+    final stockCtrl = TextEditingController(text: existing?['stock']?.toString() ?? '25');
+    final prepCtrl = TextEditingController(text: existing?['prepTimeMinutes']?.toString() ?? '15');
+    String catId = existing?['categoryId']?.toString() ??
+        (categories.isNotEmpty ? categories.first['id'].toString() : 'CAT-LN');
+    bool isVeg = existing?['isVeg'] ?? true;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Add Menu Item'),
+          title: Text(isEdit ? 'Edit Menu Item' : 'Add Menu Item'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -40,11 +49,28 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                   decoration: const InputDecoration(labelText: 'Food Image URL (https://...)'),
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (₹)')),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: priceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Price (₹)')),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                          controller: stockCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Stock')),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: stockCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Initial Stock')),
-                const SizedBox(height: 8),
-                TextField(controller: prepCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Prep Time (mins)')),
+                TextField(
+                    controller: prepCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Prep Time (mins)')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: catId,
@@ -74,7 +100,7 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                     .map((s) => s.trim())
                     .where((s) => s.isNotEmpty)
                     .toList();
-                final err = await ref.read(vendorOpsProvider.notifier).createFoodItem({
+                final payload = {
                   'name': nameCtrl.text.trim(),
                   'description': descCtrl.text.trim(),
                   'ingredients': ingredients,
@@ -84,7 +110,10 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                   'prepTimeMinutes': int.tryParse(prepCtrl.text) ?? 15,
                   'categoryId': catId,
                   'isVeg': isVeg,
-                });
+                };
+                final err = isEdit
+                    ? await ref.read(vendorOpsProvider.notifier).updateFoodItem(existing['id'].toString(), payload)
+                    : await ref.read(vendorOpsProvider.notifier).createFoodItem(payload);
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
                   if (err != null) {
@@ -92,7 +121,7 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                   }
                 }
               },
-              child: const Text('Add Dish'),
+              child: Text(isEdit ? 'Save Changes' : 'Add Dish'),
             ),
           ],
         ),
@@ -108,17 +137,22 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Food & Inventory'),
+          title: const Text('Menu & Inventory'),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              onPressed: () => _showAddFoodModal(context, ref, ops.categories),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+                onPressed: () => _showFoodModal(context, ref, ops.categories),
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Add Dish', style: TextStyle(fontSize: 12.5)),
+              ),
             ),
           ],
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'Menu Items'),
-              Tab(text: 'Inventory Stock'),
+              Tab(text: 'Menu Catalog'),
+              Tab(text: 'Live Inventory'),
             ],
           ),
         ),
@@ -129,21 +163,77 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
               itemCount: ops.foodItems.length,
               itemBuilder: (_, idx) {
                 final item = ops.foodItems[idx];
+                final img = item['imageUrl']?.toString() ?? '';
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    title: Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('₹${item['price']} • Stock: ${item['stock']} • ${item['isVeg'] == true ? 'Veg' : 'Non-Veg'}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
                       children: [
-                        Switch(
-                          value: item['isAvailable'] == true,
-                          onChanged: (v) => ref.read(vendorOpsProvider.notifier).toggleAvailability(item['id'].toString(), v),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            color: VendorTheme.indigoLight,
+                            child: img.isNotEmpty
+                                ? Image.network(
+                                    img,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, color: VendorTheme.indigo),
+                                  )
+                                : const Icon(Icons.fastfood, color: VendorTheme.indigo),
+                          ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, color: VendorTheme.danger),
-                          onPressed: () => ref.read(vendorOpsProvider.notifier).removeFoodItem(item['id'].toString()),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                              const SizedBox(height: 3),
+                              Text('₹${item['price']} • ${item['prepTimeMinutes']}m • Stock: ${item['stock']}',
+                                  style: const TextStyle(fontSize: 12, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: item['isVeg'] == true ? VendorTheme.tealLight : const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      item['isVeg'] == true ? 'VEG' : 'NON-VEG',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: item['isVeg'] == true ? VendorTheme.teal : VendorTheme.danger,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    onTap: () => _showFoodModal(context, ref, ops.categories, existing: item),
+                                    child: const Text('Edit', style: TextStyle(fontSize: 12, color: VendorTheme.indigo, fontWeight: FontWeight.w700)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          children: [
+                            Switch(
+                              value: item['isAvailable'] == true,
+                              onChanged: (v) => ref.read(vendorOpsProvider.notifier).toggleAvailability(item['id'].toString(), v),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline, color: VendorTheme.danger, size: 19),
+                              onPressed: () => ref.read(vendorOpsProvider.notifier).removeFoodItem(item['id'].toString()),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -158,8 +248,9 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                 final inv = ops.inventory[idx];
                 final int stock = (inv['stock'] as num?)?.toInt() ?? 0;
                 final bool low = inv['isLowStock'] == true || stock == 0;
+                final double ratio = (stock / 50).clamp(0.0, 1.0);
                 return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 12),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
@@ -175,14 +266,14 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: low ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDFA),
+                                color: low ? const Color(0xFFFEF2F2) : VendorTheme.tealLight,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
                                 stock == 0 ? 'OUT OF STOCK' : (low ? 'LOW STOCK: $stock' : 'IN STOCK: $stock'),
                                 style: TextStyle(
                                   color: low ? VendorTheme.danger : VendorTheme.teal,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 11,
                                 ),
                               ),
@@ -190,32 +281,49 @@ class VendorFoodInventoryScreen extends ConsumerWidget {
                           ],
                         ),
                         const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: ratio,
+                            minHeight: 7,
+                            backgroundColor: VendorTheme.bg,
+                            color: stock == 0 ? VendorTheme.danger : (low ? VendorTheme.warning : VendorTheme.teal),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
-                            OutlinedButton(
-                              onPressed: () async {
-                                final err = await ref
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () async {
+                                  final err = await ref
+                                      .read(vendorOpsProvider.notifier)
+                                      .adjustInventory(inv['foodItemId'].toString(), -1, 'Kitchen reduction');
+                                  if (context.mounted && err != null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                                  }
+                                },
+                                child: const Text('-1'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () => ref
                                     .read(vendorOpsProvider.notifier)
-                                    .adjustInventory(inv['foodItemId'].toString(), -1, 'Kitchen reduction');
-                                if (context.mounted && err != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                                }
-                              },
-                              child: const Text('-1'),
+                                    .adjustInventory(inv['foodItemId'].toString(), 5, 'Restocked +5'),
+                                child: const Text('+5'),
+                              ),
                             ),
                             const SizedBox(width: 8),
-                            OutlinedButton(
-                              onPressed: () => ref
-                                  .read(vendorOpsProvider.notifier)
-                                  .adjustInventory(inv['foodItemId'].toString(), 5, 'Restocked +5'),
-                              child: const Text('+5'),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton(
-                              onPressed: () => ref
-                                  .read(vendorOpsProvider.notifier)
-                                  .adjustInventory(inv['foodItemId'].toString(), 15, 'Restocked +15'),
-                              child: const Text('+15 Restock'),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                onPressed: () => ref
+                                    .read(vendorOpsProvider.notifier)
+                                    .adjustInventory(inv['foodItemId'].toString(), 15, 'Restocked +15'),
+                                child: const Text('+15 Restock'),
+                              ),
                             ),
                           ],
                         ),
