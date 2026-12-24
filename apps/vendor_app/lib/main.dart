@@ -57,18 +57,21 @@ class EliorVendorApp extends ConsumerWidget {
   }
 }
 
-class VendorShell extends StatefulWidget {
+class VendorShell extends ConsumerStatefulWidget {
   const VendorShell({super.key});
 
   @override
-  State<VendorShell> createState() => _VendorShellState();
+  ConsumerState<VendorShell> createState() => _VendorShellState();
 }
 
-class _VendorShellState extends State<VendorShell> {
+class _VendorShellState extends ConsumerState<VendorShell> {
   int _index = 0;
 
   @override
   Widget build(BuildContext context) {
+    final ops = ref.watch(vendorOpsProvider);
+    final newCount = ops.orders.where((o) => o['status'] == 'NEW').length;
+
     final screens = [
       VendorDashboardScreen(onNavigateToTab: (tab) => setState(() => _index = tab)),
       const VendorOrdersScreen(),
@@ -82,12 +85,40 @@ class _VendorShellState extends State<VendorShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.fastfood_outlined), label: 'Food'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Reports'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.space_dashboard_outlined),
+            selectedIcon: Icon(Icons.space_dashboard_rounded),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: newCount > 0,
+              label: Text('$newCount'),
+              child: const Icon(Icons.receipt_long_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: newCount > 0,
+              label: Text('$newCount'),
+              child: const Icon(Icons.receipt_long_rounded),
+            ),
+            label: 'Orders',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.fastfood_outlined),
+            selectedIcon: Icon(Icons.fastfood_rounded),
+            label: 'Food',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart_rounded),
+            label: 'Reports',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profile',
+          ),
         ],
       ),
     );

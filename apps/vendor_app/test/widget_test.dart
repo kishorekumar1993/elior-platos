@@ -8,7 +8,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ELIOR PLATOS'), findsOneWidget);
-    expect(find.text('Vendor Kitchen & Order Portal'), findsOneWidget);
-    expect(find.text('Sign In to Kitchen'), findsOneWidget);
+    expect(find.text('Vendor Kitchen Operations'), findsOneWidget);
+    expect(find.text('Open Kitchen Dashboard'), findsOneWidget);
   });
 }

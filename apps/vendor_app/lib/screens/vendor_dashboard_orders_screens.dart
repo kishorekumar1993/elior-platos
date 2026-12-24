@@ -21,17 +21,14 @@ class VendorDashboardScreen extends ConsumerWidget {
         .where((o) => o['paymentStatus'] == 'SUCCESS' && !['REJECTED', 'CANCELLED'].contains(o['status']))
         .fold<double>(0, (s, o) => s + ((o['totalAmount'] as num?)?.toDouble() ?? 0));
 
+    final activeOrders = orders.where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status'])).toList();
     final lowStockCount = ops.inventory.where((i) => i['isLowStock'] == true || ((i['stock'] as num?) ?? 0) == 0).length;
 
-    final kpis = [
-      ('Total Today', '${todayOrders.length}', VendorTheme.navy, Icons.receipt_long_rounded, 'ACTIVE'),
-      ('New Orders', '${countStatus('NEW')}', VendorTheme.accent, Icons.notifications_active_rounded, 'NEW'),
-      ('Accepted', '${countStatus('ACCEPTED')}', VendorTheme.indigo, Icons.thumb_up_rounded, 'ACTIVE'),
-      ('Preparing', '${countStatus('PREPARING')}', VendorTheme.warning, Icons.soup_kitchen_rounded, 'ACTIVE'),
-      ('Ready Pickup', '${countStatus('READY FOR PICKUP')}', VendorTheme.teal, Icons.takeout_dining_rounded, 'ACTIVE'),
-      ('Completed', '${countStatus('COMPLETED')}', VendorTheme.teal, Icons.check_circle_rounded, 'HISTORY'),
-      ('Rejected', '${countStatus('REJECTED')}', VendorTheme.danger, Icons.cancel_rounded, 'HISTORY'),
-      ("Today's Sales", '₹${todaySales.toStringAsFixed(0)}', VendorTheme.indigo, Icons.payments_rounded, 'HISTORY'),
+    final pipelineStages = [
+      ('New', countStatus('NEW'), VendorTheme.accent, Icons.notifications_active_rounded, 'NEW'),
+      ('Accepted', countStatus('ACCEPTED'), VendorTheme.indigo, Icons.thumb_up_rounded, 'ACTIVE'),
+      ('Preparing', countStatus('PREPARING'), VendorTheme.warning, Icons.soup_kitchen_rounded, 'ACTIVE'),
+      ('Ready', countStatus('READY FOR PICKUP'), VendorTheme.teal, Icons.takeout_dining_rounded, 'ACTIVE'),
     ];
 
     return Scaffold(
@@ -39,17 +36,17 @@ class VendorDashboardScreen extends ConsumerWidget {
         onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
         child: CustomScrollView(
           slivers: [
-            // Kitchen Executive Header
+            // Kitchen Command Hero Header
             SliverToBoxAdapter(
               child: Container(
                 padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 18, 22),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [VendorTheme.navy, VendorTheme.navySoft],
+                    colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,20 +57,24 @@ class VendorDashboardScreen extends ConsumerWidget {
                           width: 46,
                           height: 46,
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF4F46E5)]),
+                            gradient: const LinearGradient(colors: [Color(0xFFF97316), Color(0xFFEA580C)]),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(Icons.storefront_rounded, color: Colors.white),
+                          child: const Icon(Icons.soup_kitchen_rounded, color: Colors.white),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(vendor['name']?.toString() ?? 'Kitchen Dashboard',
-                                  style: const TextStyle(color: Colors.white, fontSize: 18.5, fontWeight: FontWeight.w800)),
-                              Text('${vendor['id'] ?? ''} • Cafeteria ${vendor['cafeteriaId'] ?? ''}',
-                                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                              Text(
+                                vendor['name']?.toString() ?? 'Kitchen Command',
+                                style: const TextStyle(color: Colors.white, fontSize: 18.5, fontWeight: FontWeight.w900),
+                              ),
+                              Text(
+                                '${vendor['id'] ?? 'VENDOR'} • Cafeteria ${vendor['cafeteriaId'] ?? ''}',
+                                style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                              ),
                             ],
                           ),
                         ),
@@ -85,9 +86,9 @@ class VendorDashboardScreen extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: VendorTheme.teal.withValues(alpha: 0.2),
+                            color: VendorTheme.teal.withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: VendorTheme.teal),
+                            border: Border.all(color: const Color(0xFF2DD4BF)),
                           ),
                           child: const Row(
                             children: [
@@ -100,33 +101,52 @@ class VendorDashboardScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    // Quick Actions Bar
-                    Row(
-                      children: [
-                        _QuickActionChip(
-                          icon: Icons.notifications_active_outlined,
-                          label: 'New (${countStatus('NEW')})',
-                          color: VendorTheme.accent,
-                          onTap: () {
-                            ref.read(vendorOrderFilterProvider.notifier).state = 'NEW';
-                            onNavigateToTab(1);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickActionChip(
-                          icon: Icons.fastfood_outlined,
-                          label: 'Menu (${ops.foodItems.length})',
-                          color: VendorTheme.indigo,
-                          onTap: () => onNavigateToTab(2),
-                        ),
-                        const SizedBox(width: 8),
-                        _QuickActionChip(
-                          icon: Icons.inventory_2_outlined,
-                          label: 'Low Stock ($lowStockCount)',
-                          color: lowStockCount > 0 ? VendorTheme.danger : VendorTheme.teal,
-                          onTap: () => onNavigateToTab(2),
-                        ),
-                      ],
+                    // Featured Revenue & Volume Banner
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "TODAY'S SALES",
+                                  style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '₹${todaySales.toStringAsFixed(0)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900),
+                                ),
+                              ],
+                            ),
+                          ),
+                          _HeroMiniStat(
+                            label: 'Today Orders',
+                            value: '${todayOrders.length}',
+                            onTap: () {
+                              ref.read(vendorOrderFilterProvider.notifier).state = 'ACTIVE';
+                              onNavigateToTab(1);
+                            },
+                          ),
+                          const SizedBox(width: 10),
+                          _HeroMiniStat(
+                            label: 'In Queue',
+                            value: '${activeOrders.length}',
+                            highlight: activeOrders.isNotEmpty,
+                            onTap: () {
+                              ref.read(vendorOrderFilterProvider.notifier).state = 'ACTIVE';
+                              onNavigateToTab(1);
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -163,95 +183,170 @@ class VendorDashboardScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                   ],
 
-                  const Text('Today’s Kitchen Metrics',
-                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
-                  const SizedBox(height: 10),
-
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      childAspectRatio: 2.05,
-                    ),
-                    itemCount: kpis.length,
-                    itemBuilder: (_, idx) {
-                      final (label, val, col, icon, filterKey) = kpis[idx];
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          ref.read(vendorOrderFilterProvider.notifier).state = filterKey;
+                  // Live Kitchen Pipeline
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Live Kitchen Pipeline',
+                          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                      TextButton(
+                        onPressed: () {
+                          ref.read(vendorOrderFilterProvider.notifier).state = 'HISTORY';
                           onNavigateToTab(1);
                         },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
+                        child: Text(
+                          'Done ${countStatus('COMPLETED')} • Rejected ${countStatus('REJECTED')}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: pipelineStages.map((stage) {
+                      final (label, count, color, icon, filterKey) = stage;
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: VendorTheme.border),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 18,
-                                backgroundColor: col.withValues(alpha: 0.12),
-                                child: Icon(icon, color: col, size: 18),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(val, style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w900, color: col)),
-                                    Text(label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
-                                  ],
+                            onTap: () {
+                              ref.read(vendorOrderFilterProvider.notifier).state = filterKey;
+                              onNavigateToTab(1);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: count > 0 ? color.withValues(alpha: 0.45) : VendorTheme.border,
+                                  width: count > 0 ? 1.5 : 1,
                                 ),
                               ),
-                            ],
+                              child: Column(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 15,
+                                    backgroundColor: color.withValues(alpha: 0.12),
+                                    child: Icon(icon, color: color, size: 16),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '$count',
+                                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: color),
+                                  ),
+                                  Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: VendorTheme.muted, fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       );
-                    },
+                    }).toList(),
                   ),
+
+                  const SizedBox(height: 18),
+                  // Quick Kitchen Operations
+                  const Text('Quick Kitchen Actions',
+                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _QuickActionTile(
+                        icon: Icons.notifications_active_outlined,
+                        title: 'New Orders',
+                        subtitle: '${countStatus('NEW')} waiting',
+                        color: VendorTheme.accent,
+                        onTap: () {
+                          ref.read(vendorOrderFilterProvider.notifier).state = 'NEW';
+                          onNavigateToTab(1);
+                        },
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickActionTile(
+                        icon: Icons.restaurant_menu_rounded,
+                        title: 'Menu & Dishes',
+                        subtitle: '${ops.foodItems.length} items',
+                        color: VendorTheme.indigo,
+                        onTap: () => onNavigateToTab(2),
+                      ),
+                      const SizedBox(width: 10),
+                      _QuickActionTile(
+                        icon: Icons.inventory_2_outlined,
+                        title: 'Live Stock',
+                        subtitle: lowStockCount > 0 ? '$lowStockCount alert' : 'Healthy',
+                        color: lowStockCount > 0 ? VendorTheme.danger : VendorTheme.teal,
+                        onTap: () => onNavigateToTab(2),
+                      ),
+                    ],
+                  ),
+
                   const SizedBox(height: 18),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Incoming & Active Orders',
+                      const Text('Incoming & Active Queue',
                           style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
                       TextButton(onPressed: () => onNavigateToTab(1), child: const Text('Full Queue →')),
                     ],
                   ),
-                  if (orders.where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status'])).isEmpty)
+                  if (activeOrders.isEmpty)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           children: [
-                            const Icon(Icons.check_circle_outline, size: 40, color: VendorTheme.teal),
-                            const SizedBox(height: 8),
-                            const Text('All caught up!', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: const BoxDecoration(
+                                color: VendorTheme.tealLight,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.check_circle_outline_rounded, size: 36, color: VendorTheme.teal),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text('All caught up!', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                             const SizedBox(height: 4),
-                            const Text('New paid employee orders will appear here in real time.',
-                                textAlign: TextAlign.center, style: TextStyle(color: VendorTheme.muted, fontSize: 12.5)),
+                            const Text(
+                              'New paid employee orders will appear here in real time.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: VendorTheme.muted, fontSize: 12.5),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => onNavigateToTab(2),
+                                  icon: const Icon(Icons.fastfood_outlined, size: 17),
+                                  label: const Text('Manage Menu'),
+                                ),
+                                const SizedBox(width: 10),
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    ref.read(vendorOrderFilterProvider.notifier).state = 'HISTORY';
+                                    onNavigateToTab(1);
+                                  },
+                                  icon: const Icon(Icons.history_rounded, size: 17),
+                                  label: const Text('Order History'),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
                     )
                   else
-                    ...orders
-                        .where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status']))
-                        .take(5)
-                        .map((o) => _VendorOrderCard(order: o)),
+                    ...activeOrders.take(5).map((o) => _VendorOrderCard(order: o)),
                 ]),
               ),
             ),
@@ -262,35 +357,97 @@ class VendorDashboardScreen extends ConsumerWidget {
   }
 }
 
-class _QuickActionChip extends StatelessWidget {
-  final IconData icon;
+class _HeroMiniStat extends StatelessWidget {
   final String label;
+  final String value;
+  final bool highlight;
+  final VoidCallback onTap;
+
+  const _HeroMiniStat({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: highlight ? VendorTheme.accent.withValues(alpha: 0.25) : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: highlight ? const Color(0xFFFDBA74) : Colors.white.withValues(alpha: 0.14),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            Text(label, style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 10.5, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final Color color;
   final VoidCallback onTap;
 
-  const _QuickActionChip({required this.icon, required this.label, required this.color, required this.onTap});
+  const _QuickActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: VendorTheme.border),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: color, size: 18),
-              const SizedBox(height: 4),
-              Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: VendorTheme.navy),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+              ),
             ],
           ),
         ),

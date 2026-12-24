@@ -72,64 +72,103 @@ class _VendorLoginScreenState extends ConsumerState<VendorLoginScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(vendorAuthProvider);
     return Scaffold(
-      backgroundColor: VendorTheme.navy,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 20, 20),
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF4F46E5)]),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(color: VendorTheme.indigo.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 6)),
-                      ],
-                    ),
-                    child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0F172A), Color(0xFF1E1B4B), Color(0xFF312E81)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Text('ELIOR PLATOS',
-                            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.5)),
-                        Text('Vendor Kitchen & Order Portal',
-                            style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500)),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFFF97316), Color(0xFFEA580C)]),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: VendorTheme.accent.withValues(alpha: 0.4),
+                                blurRadius: 14,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(Icons.soup_kitchen_rounded, color: Colors.white, size: 26),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ELIOR PLATOS',
+                                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.6),
+                              ),
+                              Text(
+                                'Vendor Kitchen Operations',
+                                style: TextStyle(fontSize: 12.5, color: Color(0xFFC7D2FE), fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: _configServer,
+                          tooltip: 'Server Settings',
+                          icon: const Icon(Icons.tune_rounded, color: Colors.white70),
+                        ),
                       ],
                     ),
-                  ),
-                  IconButton(onPressed: _configServer, icon: const Icon(Icons.tune_rounded, color: Colors.white70)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
+                    const SizedBox(height: 18),
+                    // Kitchen highlights strip
+                    Row(
+                      children: [
+                        _FeaturePill(icon: Icons.bolt_rounded, label: 'Live Orders'),
+                        const SizedBox(width: 8),
+                        _FeaturePill(icon: Icons.inventory_2_outlined, label: 'Stock Control'),
+                        const SizedBox(width: 8),
+                        _FeaturePill(icon: Icons.qr_code_2_rounded, label: 'OTP Pickup'),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    // Elevated Sign In Card
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.25),
+                            blurRadius: 28,
+                            offset: const Offset(0, 12),
+                          ),
+                        ],
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text('Kitchen Sign In', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                          const Text(
+                            'Kitchen Sign In',
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: VendorTheme.navy),
+                          ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Manage incoming orders, live prep queue, and daily stock.',
-                            style: TextStyle(fontSize: 13.5, color: VendorTheme.muted),
+                            'Access your live order queue, menu dishes & daily revenue.',
+                            style: TextStyle(fontSize: 13, color: VendorTheme.muted),
                           ),
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 18),
                           if (auth.error != null) ...[
                             Container(
                               padding: const EdgeInsets.all(12),
@@ -144,9 +183,12 @@ class _VendorLoginScreenState extends ConsumerState<VendorLoginScreen> {
                           ],
                           TextField(
                             controller: _emailCtrl,
-                            decoration: const InputDecoration(labelText: 'Vendor Email or ID', prefixIcon: Icon(Icons.store_outlined)),
+                            decoration: const InputDecoration(
+                              labelText: 'Vendor Email or ID',
+                              prefixIcon: Icon(Icons.storefront_outlined),
+                            ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextField(
                             controller: _pwdCtrl,
                             obscureText: _obscure,
@@ -163,61 +205,107 @@ class _VendorLoginScreenState extends ConsumerState<VendorLoginScreen> {
                             alignment: Alignment.centerRight,
                             child: TextButton(onPressed: _forgotPassword, child: const Text('Forgot Password?')),
                           ),
-                          const SizedBox(height: 6),
-                          ElevatedButton(
+                          const SizedBox(height: 4),
+                          ElevatedButton.icon(
                             onPressed: auth.loading ? null : _submit,
-                            child: auth.loading
+                            icon: auth.loading
                                 ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
+                                    height: 18,
+                                    width: 18,
                                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                                   )
-                                : const Text('Sign In to Kitchen'),
+                                : const Icon(Icons.login_rounded, size: 19),
+                            label: Text(auth.loading ? 'Connecting...' : 'Open Kitchen Dashboard'),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 20),
                           const Row(
                             children: [
                               Expanded(child: Divider()),
                               Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 10),
-                                child: Text('DEMO KITCHENS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: VendorTheme.muted)),
+                                child: Text(
+                                  'QUICK DEMO KITCHENS',
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: VendorTheme.muted, letterSpacing: 0.6),
+                                ),
                               ),
                               Expanded(child: Divider()),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _VendorDemoTile(
-                                  title: 'Spice Route',
-                                  sub: 'VEN001 • CAF001',
-                                  onTap: () {
-                                    _emailCtrl.text = 'vendor@elior.com';
-                                    _pwdCtrl.text = 'Vendor@123';
-                                    _submit();
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _VendorDemoTile(
-                                  title: 'Green Bowl',
-                                  sub: 'VEN002 • CAF001',
-                                  onTap: () {
-                                    _emailCtrl.text = 'vendor2@elior.com';
-                                    _pwdCtrl.text = 'Vendor@123';
-                                    _submit();
-                                  },
-                                ),
-                              ),
-                            ],
+                          _VendorDemoTile(
+                            title: 'Spice Route Kitchen',
+                            sub: 'VEN001 • North & South Indian • CAF001',
+                            icon: Icons.rice_bowl_rounded,
+                            color: VendorTheme.accent,
+                            onTap: () {
+                              _emailCtrl.text = 'vendor@elior.com';
+                              _pwdCtrl.text = 'Vendor@123';
+                              _submit();
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          _VendorDemoTile(
+                            title: 'Green Bowl & Co.',
+                            sub: 'VEN002 • Healthy Bowls & Salads • CAF001',
+                            icon: Icons.eco_rounded,
+                            color: VendorTheme.teal,
+                            onTap: () {
+                              _emailCtrl.text = 'vendor2@elior.com';
+                              _pwdCtrl.text = 'Vendor@123';
+                              _submit();
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          _VendorDemoTile(
+                            title: 'Brew & Bite Café',
+                            sub: 'VEN003 • Beverages & Bakery • CAF002',
+                            icon: Icons.coffee_rounded,
+                            color: VendorTheme.indigo,
+                            onTap: () {
+                              _emailCtrl.text = 'vendor3@elior.com';
+                              _pwdCtrl.text = 'Vendor@123';
+                              _submit();
+                            },
                           ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturePill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _FeaturePill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: const Color(0xFFFDBA74), size: 14),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -230,8 +318,16 @@ class _VendorLoginScreenState extends ConsumerState<VendorLoginScreen> {
 class _VendorDemoTile extends StatelessWidget {
   final String title;
   final String sub;
+  final IconData icon;
+  final Color color;
   final VoidCallback onTap;
-  const _VendorDemoTile({required this.title, required this.sub, required this.onTap});
+  const _VendorDemoTile({
+    required this.title,
+    required this.sub,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +335,7 @@ class _VendorDemoTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: VendorTheme.bg,
           borderRadius: BorderRadius.circular(12),
@@ -247,21 +343,22 @@ class _VendorDemoTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const CircleAvatar(
-              radius: 16,
-              backgroundColor: VendorTheme.indigoLight,
-              child: Icon(Icons.restaurant, color: VendorTheme.indigo, size: 16),
+            CircleAvatar(
+              radius: 17,
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: Icon(icon, color: color, size: 17),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  Text(sub, style: const TextStyle(fontSize: 10.5, color: VendorTheme.muted), overflow: TextOverflow.ellipsis),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: VendorTheme.navy)),
+                  Text(sub, style: const TextStyle(fontSize: 11, color: VendorTheme.muted), overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: VendorTheme.muted),
           ],
         ),
       ),
