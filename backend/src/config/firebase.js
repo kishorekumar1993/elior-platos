@@ -54,8 +54,9 @@ async function resolveFirebaseMode() {
   if (process.env.FIRESTORE_EMULATOR_HOST) {
     emulatorReachable = await checkTcpOpen(process.env.FIRESTORE_EMULATOR_HOST);
   }
+  const isCloudManaged = Boolean(process.env.K_SERVICE || process.env.FUNCTION_TARGET || process.env.GOOGLE_CLOUD_PROJECT);
 
-  if (env.dataMode === 'firebase' || hasServiceAccount || emulatorReachable) {
+  if (env.dataMode === 'firebase' || hasServiceAccount || emulatorReachable || isCloudManaged) {
     initFirebase({ force: true, serviceAccountAbs, hasServiceAccount });
     firebaseActive = firebaseInitialized;
   } else {

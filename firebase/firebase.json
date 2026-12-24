@@ -7,9 +7,14 @@
     "rules": "storage.rules"
   },
   "hosting": {
-    "public": "../apps/admin_dashboard/dist",
+    "public": "../pages-dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    "rewrites": [
+      { "source": "/api/**", "function": { "functionId": "api", "region": "asia-south1" } },
+      { "source": "/employee/**", "destination": "/employee/index.html" },
+      { "source": "/vendor/**", "destination": "/vendor/index.html" },
+      { "source": "**", "destination": "/index.html" }
+    ]
   },
   "emulators": {
     "auth": { "port": 9099 },

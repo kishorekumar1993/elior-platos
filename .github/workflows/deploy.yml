@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 jobs:
-  build-admin-pages:
+  build-and-deploy-web-apps:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -21,16 +21,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build Admin Dashboard
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build Admin Web Dashboard (React)
         working-directory: apps/admin_dashboard
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL || 'http://localhost:4000' }}
           VITE_BASE_PATH: /elior-platos/
         run: npm ci && npm run build && cp dist/index.html dist/404.html
+
+      - name: Build Employee Web App (Flutter Web)
+        working-directory: apps/employee_app
+        run: flutter pub get && flutter build web --release --base-href /elior-platos/employee/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+
+      - name: Build Vendor Web App (Flutter Web)
+        working-directory: apps/vendor_app
+        run: flutter pub get && flutter build web --release --base-href /elior-platos/vendor/ --dart-define=API_URL=${{ vars.VITE_API_URL || 'http://localhost:4000' }}
+
+      - name: Combine All 3 Web Apps for GitHub Pages
+        run: |
+          mkdir -p pages-dist/employee pages-dist/vendor
+          cp -r apps/admin_dashboard/dist/* pages-dist/
+          cp -r apps/employee_app/build/web/* pages-dist/employee/
+          cp -r apps/vendor_app/build/web/* pages-dist/vendor/
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/admin_dashboard/dist
+          path: pages-dist
       - id: deployment
         uses: actions/deploy-pages@v4
 
@@ -54,6 +74,20 @@ jobs:
             apps/employee_app/build/app/outputs/flutter-apk/app-release.apk
             apps/vendor_app/build/app/outputs/flutter-apk/app-release.apk
 
+  deploy-firebase-rules:
+    if: ${{ vars.FIREBASE_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy Firestore Rules, Indexes & Storage Rules
+        run: |
+          npm install -g firebase-tools
+          cd firebase
+          firebase deploy --project ${{ vars.FIREBASE_PROJECT_ID || 'elior-platos' }} --only firestore:rules,firestore:indexes,storage
+
   deploy-backend-cloud-run:
     if: ${{ vars.GCP_DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
@@ -63,7 +97,7 @@ jobs:
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
       - uses: google-github-actions/setup-gcloud@v2
-      - name: Build and Deploy to Cloud Run
+      - name: Build and Deploy Backend to Cloud Run
         run: |
           gcloud builds submit --tag gcr.io/${{ secrets.GCP_PROJECT_ID }}/elior-platos-api ./backend
           gcloud run deploy elior-platos-api \
