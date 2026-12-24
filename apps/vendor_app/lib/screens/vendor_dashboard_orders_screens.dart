@@ -22,77 +22,171 @@ class VendorDashboardScreen extends ConsumerWidget {
         .fold<double>(0, (s, o) => s + ((o['totalAmount'] as num?)?.toDouble() ?? 0));
 
     final kpis = [
-      ('Today Orders', '${todayOrders.length}', VendorTheme.navy),
-      ('New Orders', '${countStatus('NEW')}', VendorTheme.accent),
-      ('Accepted', '${countStatus('ACCEPTED')}', VendorTheme.indigo),
-      ('Preparing', '${countStatus('PREPARING')}', VendorTheme.warning),
-      ('Ready Pickup', '${countStatus('READY FOR PICKUP')}', VendorTheme.teal),
-      ('Completed', '${countStatus('COMPLETED')}', VendorTheme.teal),
-      ('Rejected', '${countStatus('REJECTED')}', VendorTheme.danger),
-      ('Today Sales', '₹${todaySales.toStringAsFixed(0)}', VendorTheme.indigo),
+      ('New Orders', '${countStatus('NEW')}', VendorTheme.accent, Icons.notifications_active_outlined),
+      ('Accepted', '${countStatus('ACCEPTED')}', VendorTheme.indigo, Icons.thumb_up_alt_outlined),
+      ('Preparing', '${countStatus('PREPARING')}', VendorTheme.warning, Icons.soup_kitchen_outlined),
+      ('Ready Pickup', '${countStatus('READY FOR PICKUP')}', VendorTheme.teal, Icons.takeout_dining_outlined),
+      ('Completed', '${countStatus('COMPLETED')}', VendorTheme.teal, Icons.check_circle_outline),
+      ('Rejected', '${countStatus('REJECTED')}', VendorTheme.danger, Icons.cancel_outlined),
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(vendor['name']?.toString() ?? 'Kitchen Dashboard', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            Text('${vendor['id'] ?? ''} • Live Order Monitor', style: const TextStyle(fontSize: 11.5, color: VendorTheme.muted)),
-          ],
-        ),
-        actions: [
-          IconButton(onPressed: () => ref.read(vendorOpsProvider.notifier).refreshAll(), icon: const Icon(Icons.refresh)),
-        ],
-      ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.85,
-              ),
-              itemCount: kpis.length,
-              itemBuilder: (_, idx) {
-                final (label, val, col) = kpis[idx];
-                return InkWell(
-                  onTap: onNavigateToOrders,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 18, 22),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [VendorTheme.navy, VendorTheme.navySoft],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(color: VendorTheme.indigo, borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.storefront_rounded, color: Colors.white),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(vendor['name']?.toString() ?? 'Kitchen Dashboard',
+                                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                              Text('${vendor['id'] ?? ''} • ${vendor['cafeteriaId'] ?? ''}',
+                                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: VendorTheme.teal.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: VendorTheme.teal),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.circle, color: Color(0xFF2DD4BF), size: 8),
+                              SizedBox(width: 5),
+                              Text('ONLINE', style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 10.5, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(label, style: const TextStyle(fontSize: 12, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 6),
-                          Text(val, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: col)),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text("TODAY'S REVENUE", style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              Text('₹${todaySales.toStringAsFixed(0)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text("ORDERS TODAY", style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 4),
+                              Text('${todayOrders.length}',
+                                  style: const TextStyle(color: Color(0xFF818CF8), fontSize: 28, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
                         ],
                       ),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.9,
+                    ),
+                    itemCount: kpis.length,
+                    itemBuilder: (_, idx) {
+                      final (label, val, col, icon) = kpis[idx];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: onNavigateToOrders,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: VendorTheme.border),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 19,
+                                backgroundColor: col.withValues(alpha: 0.12),
+                                child: Icon(icon, color: col, size: 19),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(val, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: col)),
+                                    Text(label, style: const TextStyle(fontSize: 11.5, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Live Kitchen Queue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+                      TextButton(onPressed: onNavigateToOrders, child: const Text('All Orders →')),
+                    ],
+                  ),
+                  ...orders
+                      .where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status']))
+                      .take(5)
+                      .map((o) => _VendorOrderCard(order: o)),
+                ]),
+              ),
             ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Orders Awaiting Action', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                TextButton(onPressed: onNavigateToOrders, child: const Text('Manage Queue')),
-              ],
-            ),
-            ...orders
-                .where((o) => !['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status']))
-                .take(5)
-                .map((o) => _VendorOrderCard(order: o)),
           ],
         ),
       ),
@@ -122,7 +216,7 @@ class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Order Queue'),
+        title: const Text('Kitchen Order Queue'),
         actions: [
           IconButton(onPressed: () => ref.read(vendorOpsProvider.notifier).refreshAll(), icon: const Icon(Icons.refresh)),
         ],
@@ -159,6 +253,16 @@ class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
 class _VendorOrderCard extends ConsumerWidget {
   final Map<String, dynamic> order;
   const _VendorOrderCard({required this.order});
+
+  Color _statusColor(String status) {
+    return switch (status) {
+      'NEW' => VendorTheme.accent,
+      'ACCEPTED' => VendorTheme.indigo,
+      'PREPARING' => VendorTheme.warning,
+      'READY FOR PICKUP' || 'COMPLETED' => VendorTheme.teal,
+      _ => VendorTheme.danger,
+    };
+  }
 
   Future<void> _rejectWithReason(BuildContext context, WidgetRef ref) async {
     final ctrl = TextEditingController();
@@ -202,7 +306,7 @@ class _VendorOrderCard extends ConsumerWidget {
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
             labelText: 'Employee Pickup OTP (Expected: ${order['pickupOtp']})',
-            hintText: 'Enter 4-digit OTP or leave blank to confirm manually',
+            hintText: 'Enter 4-digit OTP or leave blank',
           ),
         ),
         actions: [
@@ -228,112 +332,157 @@ class _VendorOrderCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = order['status'].toString();
+    final statusCol = _statusColor(status);
     final items = List<Map<String, dynamic>>.from(order['items'] ?? []);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: VendorTheme.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            color: statusCol.withValues(alpha: 0.08),
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('${order['id']} • ${order['employeeName']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Row(
+                  children: [
+                    Text(order['id'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: VendorTheme.navy)),
+                    const SizedBox(width: 8),
+                    Text('• Slot ${order['pickupSlot']}', style: const TextStyle(fontSize: 12, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
+                  ],
+                ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(20)),
-                  child: Text(status, style: const TextStyle(color: VendorTheme.indigo, fontWeight: FontWeight.w700, fontSize: 11)),
+                  decoration: BoxDecoration(color: statusCol, borderRadius: BorderRadius.circular(20)),
+                  child: Text(status, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10.5)),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              'ID: ${order['employeeId']} • Dept: ${order['department']} • Slot: ${order['pickupSlot']}',
-              style: const TextStyle(fontSize: 12, color: VendorTheme.muted),
-            ),
-            const Divider(height: 16),
-            ...items.map((i) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('${i['quantity']}x ${i['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text('₹${i['lineTotal']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                )),
-            if ((order['specialInstructions'] ?? '').toString().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('Note: ${order['specialInstructions']}',
-                    style: const TextStyle(fontSize: 12, color: VendorTheme.accent, fontWeight: FontWeight.w600)),
-              ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Total: ₹${order['totalAmount']} • Pay: ${order['paymentStatus']}',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text('OTP: ${order['pickupOtp']}', style: const TextStyle(fontWeight: FontWeight.w700, color: VendorTheme.muted)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (status == 'NEW')
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(foregroundColor: VendorTheme.danger),
-                      onPressed: () => _rejectWithReason(context, ref),
-                      child: const Text('Reject'),
+                Row(
+                  children: [
+                    const Icon(Icons.person_outline, size: 16, color: VendorTheme.muted),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${order['employeeName']} (${order['employeeId']}) • ${order['department']}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: VendorTheme.navy),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        final err = await ref.read(vendorOpsProvider.notifier).acceptOrder(order['id'].toString());
-                        if (context.mounted && err != null) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                        }
-                      },
-                      child: const Text('Accept Order'),
-                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                ...items.map((i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(color: VendorTheme.indigoLight, borderRadius: BorderRadius.circular(6)),
+                            child: Text('${i['quantity']}x', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: VendorTheme.indigo)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(i['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
+                          Text('₹${i['lineTotal']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    )),
+                if ((order['specialInstructions'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: VendorTheme.accentLight, borderRadius: BorderRadius.circular(8)),
+                    child: Text('Note: ${order['specialInstructions']}',
+                        style: const TextStyle(fontSize: 12, color: VendorTheme.accent, fontWeight: FontWeight.w700)),
                   ),
                 ],
-              ),
-            if (status == 'ACCEPTED')
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.warning),
-                  onPressed: () => ref.read(vendorOpsProvider.notifier).updateOrderStatus(order['id'].toString(), 'PREPARING'),
-                  child: const Text('Start Preparation'),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Total: ₹${order['totalAmount']} (${order['paymentStatus']})',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: VendorTheme.bg, borderRadius: BorderRadius.circular(6), border: Border.all(color: VendorTheme.border)),
+                      child: Text('OTP: ${order['pickupOtp']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: VendorTheme.navy)),
+                    ),
+                  ],
                 ),
-              ),
-            if (status == 'PREPARING')
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.teal),
-                  onPressed: () =>
-                      ref.read(vendorOpsProvider.notifier).updateOrderStatus(order['id'].toString(), 'READY FOR PICKUP'),
-                  child: const Text('Mark Ready for Pickup'),
-                ),
-              ),
-            if (status == 'READY FOR PICKUP')
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.navy),
-                  onPressed: () => _completeWithOtp(context, ref),
-                  child: const Text('Verify OTP & Complete Handover'),
-                ),
-              ),
-          ],
-        ),
+                const SizedBox(height: 12),
+                if (status == 'NEW')
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: VendorTheme.danger,
+                            side: const BorderSide(color: VendorTheme.danger),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: () => _rejectWithReason(context, ref),
+                          child: const Text('Reject'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            final err = await ref.read(vendorOpsProvider.notifier).acceptOrder(order['id'].toString());
+                            if (context.mounted && err != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                            }
+                          },
+                          child: const Text('Accept Order'),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (status == 'ACCEPTED')
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.warning),
+                      onPressed: () => ref.read(vendorOpsProvider.notifier).updateOrderStatus(order['id'].toString(), 'PREPARING'),
+                      child: const Text('Start Preparation'),
+                    ),
+                  ),
+                if (status == 'PREPARING')
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.teal),
+                      onPressed: () =>
+                          ref.read(vendorOpsProvider.notifier).updateOrderStatus(order['id'].toString(), 'READY FOR PICKUP'),
+                      child: const Text('Mark Ready for Pickup'),
+                    ),
+                  ),
+                if (status == 'READY FOR PICKUP')
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.navy),
+                      onPressed: () => _completeWithOtp(context, ref),
+                      child: const Text('Verify OTP & Complete Handover'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
