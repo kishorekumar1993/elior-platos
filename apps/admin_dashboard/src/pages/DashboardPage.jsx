@@ -62,15 +62,37 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+      {/* Executive Hero Header */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #312e81 100%)',
+          color: '#fff',
+          borderRadius: 20,
+          padding: '22px 26px',
+          marginBottom: 20,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 16,
+          boxShadow: '0 12px 30px rgba(15, 23, 42, 0.16)',
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>Executive Cafeteria Overview</h2>
-          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            Live operational metrics across cafeterias, vendors and employee orders.
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#a5b4fc', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+            ELIOR PLATOS • LIVE TELEMETRY
+          </div>
+          <h2 style={{ margin: '4px 0 4px', fontSize: 24, fontWeight: 800 }}>Executive Cafeteria Overview</h2>
+          <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1' }}>
+            Real-time operational metrics across {kpis.totalCafeterias || 0} cafeterias, {kpis.activeVendors || 0} active vendors & employee orders.
           </p>
         </div>
-        <button className="btn btn-secondary" onClick={loadData}>
-          <RefreshCw size={15} /> Refresh
+        <button
+          className="btn"
+          style={{ background: 'rgba(255,255,255,0.14)', color: '#fff', borderColor: 'rgba(255,255,255,0.22)' }}
+          onClick={loadData}
+        >
+          <RefreshCw size={15} /> Refresh Data
         </button>
       </div>
 
@@ -78,12 +100,23 @@ export default function DashboardPage() {
         {statCards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="card" style={{ borderLeft: `4px solid ${c.color}` }}>
+            <div key={c.label} className="card" style={{ borderLeft: `4px solid ${c.color}`, padding: 18 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>{c.label}</span>
-                <Icon size={16} color={c.color} />
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>{c.label}</span>
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 9,
+                    background: `${c.color}18`,
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  <Icon size={16} color={c.color} />
+                </div>
               </div>
-              <div style={{ fontSize: 24, fontWeight: 800, marginTop: 8 }}>{c.value}</div>
+              <div style={{ fontSize: 25, fontWeight: 800, marginTop: 10, color: 'var(--text)' }}>{c.value}</div>
             </div>
           );
         })}
