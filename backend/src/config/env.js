@@ -14,6 +14,17 @@ const env = {
     process.env.FIREBASE_STORAGE_BUCKET || `${process.env.FIREBASE_PROJECT_ID || 'elior-platos-dev'}.appspot.com`,
   pubsubEnabled: process.env.PUBSUB_ENABLED === 'true',
   pubsubTopic: process.env.GCP_PUBSUB_TOPIC || 'order-events',
+  kafkaEnabled: process.env.KAFKA_ENABLED === 'true',
+  kafkaBrokers: (process.env.KAFKA_BROKERS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  kafkaClientId: process.env.KAFKA_CLIENT_ID || 'elior-platos-backend',
+  kafkaTopic: process.env.KAFKA_TOPIC || 'elior-platos-order-events',
+  kafkaGroupId: process.env.KAFKA_GROUP_ID || 'elior-platos-consumers',
+  kafkaSsl: process.env.KAFKA_SSL === 'true',
+  kafkaUsername: process.env.KAFKA_USERNAME || '',
+  kafkaPassword: process.env.KAFKA_PASSWORD || '',
   redisEnabled: process.env.REDIS_ENABLED === 'true',
   redisUrl: process.env.REDIS_URL || '',
 };

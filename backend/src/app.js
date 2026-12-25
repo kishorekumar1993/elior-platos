@@ -12,6 +12,9 @@ const { apiLimiter } = require('./middleware/rateLimiter');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const { registerNotificationConsumer } = require('./consumers/notificationConsumer');
 const { registerAnalyticsConsumer } = require('./consumers/analyticsConsumer');
+const { initKafka, isKafkaActive } = require('./events/kafkaClient');
+const cache = require('./utils/cache');
+const logger = require('./utils/logger');
 const { seedDatabase } = require('./utils/seed');
 
 const authRoutes = require('./routes/authRoutes');
@@ -55,6 +58,8 @@ app.get('/health', (_req, res) => {
     service: 'elior-platos-backend',
     dataMode: env.dataMode,
     firebaseActive: isFirebaseActive(),
+    redisActive: cache.isRedisActive(),
+    kafkaActive: isKafkaActive(),
     storageProvider: isFirebaseActive() ? 'firebase-firestore' : 'local-firestore-compatible',
     timestamp: new Date().toISOString(),
   });
@@ -84,6 +89,10 @@ app.use(errorHandler);
 let initialized = false;
 async function initApp({ seed = true } = {}) {
   await resolveFirebaseMode();
+  await cache.connectRedis();
+  await initKafka((evt) => {
+    logger.info(`[Kafka Topic: ${env.kafkaTopic}] Consumed ${evt.eventType}`, { eventId: evt.eventId });
+  });
   if (!initialized) {
     registerNotificationConsumer();
     registerAnalyticsConsumer();
