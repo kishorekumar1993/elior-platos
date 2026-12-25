@@ -685,7 +685,7 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                                                         borderRadius: BorderRadius.circular(20),
                                                       ),
                                                       child: Text(
-                                                        isOut ? 'OUT OF STOCK' : (isLow ? 'LOW STOCK' : 'HEALTHY'),
+                                                        isOut ? 'OUT OF STOCK' : (isLow ? 'LOW STOCK' : 'IN STOCK'),
                                                         style: TextStyle(
                                                           color: statusColor,
                                                           fontWeight: FontWeight.w800,
@@ -695,7 +695,7 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                                                     ),
                                                     const SizedBox(width: 8),
                                                     Text(
-                                                      'Alert ≤ $threshold',
+                                                      'Low alert ≤ $threshold',
                                                       style: const TextStyle(
                                                         fontSize: 11,
                                                         color: VendorTheme.muted,
@@ -719,7 +719,7 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                                                 ),
                                               ),
                                               const Text(
-                                                'units',
+                                                'units left',
                                                 style: TextStyle(fontSize: 10.5, color: VendorTheme.muted, fontWeight: FontWeight.w600),
                                               ),
                                             ],
@@ -737,51 +737,78 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                                         ),
                                       ),
                                       const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          _StockQuickBtn(
-                                            label: '-1',
-                                            color: VendorTheme.danger,
-                                            onTap: () async {
-                                              final err = await ref
-                                                  .read(vendorOpsProvider.notifier)
-                                                  .adjustInventory(inv['foodItemId'].toString(), -1, 'Kitchen reduction');
-                                              if (context.mounted && err != null) {
-                                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                                              }
-                                            },
-                                          ),
-                                          const SizedBox(width: 6),
-                                          _StockQuickBtn(
-                                            label: '+5',
-                                            color: VendorTheme.teal,
-                                            onTap: () => ref
-                                                .read(vendorOpsProvider.notifier)
-                                                .adjustInventory(inv['foodItemId'].toString(), 5, 'Restocked +5'),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          _StockQuickBtn(
-                                            label: '+15',
-                                            color: VendorTheme.teal,
-                                            onTap: () => ref
-                                                .read(vendorOpsProvider.notifier)
-                                                .adjustInventory(inv['foodItemId'].toString(), 15, 'Restocked +15'),
-                                          ),
-                                          const Spacer(),
-                                          IconButton(
-                                            tooltip: 'Stock Update History',
-                                            onPressed: () => _showStockHistory(context, inv),
-                                            icon: const Icon(Icons.history_rounded, color: VendorTheme.muted),
-                                          ),
-                                          ElevatedButton.icon(
-                                            style: ElevatedButton.styleFrom(
-                                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: VendorTheme.bg,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: VendorTheme.border),
+                                        ),
+                                        child: Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          alignment: WrapAlignment.spaceBetween,
+                                          children: [
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                _StockQuickBtn(
+                                                  icon: Icons.remove_circle_outline_rounded,
+                                                  label: '-1 Use',
+                                                  color: VendorTheme.danger,
+                                                  onTap: () async {
+                                                    final err = await ref
+                                                        .read(vendorOpsProvider.notifier)
+                                                        .adjustInventory(inv['foodItemId'].toString(), -1, 'Kitchen reduction');
+                                                    if (context.mounted && err != null) {
+                                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                                                    }
+                                                  },
+                                                ),
+                                                const SizedBox(width: 6),
+                                                _StockQuickBtn(
+                                                  icon: Icons.add_circle_outline_rounded,
+                                                  label: '+5 Add',
+                                                  color: VendorTheme.teal,
+                                                  onTap: () => ref
+                                                      .read(vendorOpsProvider.notifier)
+                                                      .adjustInventory(inv['foodItemId'].toString(), 5, 'Restocked +5'),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                _StockQuickBtn(
+                                                  icon: Icons.add_circle_outline_rounded,
+                                                  label: '+15 Add',
+                                                  color: VendorTheme.teal,
+                                                  onTap: () => ref
+                                                      .read(vendorOpsProvider.notifier)
+                                                      .adjustInventory(inv['foodItemId'].toString(), 15, 'Restocked +15'),
+                                                ),
+                                              ],
                                             ),
-                                            onPressed: () => _showCustomStockDialog(context, inv),
-                                            icon: const Icon(Icons.tune_rounded, size: 16),
-                                            label: const Text('Adjust'),
-                                          ),
-                                        ],
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                IconButton(
+                                                  visualDensity: VisualDensity.compact,
+                                                  tooltip: 'Stock Update History',
+                                                  onPressed: () => _showStockHistory(context, inv),
+                                                  icon: const Icon(Icons.history_rounded, color: VendorTheme.muted, size: 20),
+                                                ),
+                                                ElevatedButton.icon(
+                                                  style: ElevatedButton.styleFrom(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                    minimumSize: Size.zero,
+                                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                                  ),
+                                                  onPressed: () => _showCustomStockDialog(context, inv),
+                                                  icon: const Icon(Icons.tune_rounded, size: 15),
+                                                  label: const Text('Edit Stock', style: TextStyle(fontSize: 12)),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -863,11 +890,17 @@ class _InvSummaryCard extends StatelessWidget {
 }
 
 class _StockQuickBtn extends StatelessWidget {
+  final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
 
-  const _StockQuickBtn({required this.label, required this.color, required this.onTap});
+  const _StockQuickBtn({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -875,15 +908,22 @@ class _StockQuickBtn extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
-        child: Text(
-          label,
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: color),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: color),
+            ),
+          ],
         ),
       ),
     );
