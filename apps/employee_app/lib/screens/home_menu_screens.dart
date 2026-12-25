@@ -105,6 +105,7 @@ class HomeScreen extends ConsumerWidget {
     final catalog = ref.watch(catalogProvider);
     final orders = ref.watch(ordersProvider);
     final notifs = ref.watch(notificationsProvider);
+    final cart = ref.watch(cartProvider);
     final user = auth.user ?? {};
 
     final featured = catalog.foodItems.where((i) => i['isFeatured'] == true).toList();
@@ -113,6 +114,7 @@ class HomeScreen extends ConsumerWidget {
     final recentOrder = orders.pastOrders.isNotEmpty ? orders.pastOrders.first : null;
 
     return Scaffold(
+      bottomNavigationBar: cart.totalCount > 0 ? _FloatingCartBar(cart: cart) : null,
       body: RefreshIndicator(
         onRefresh: () async {
           await ref.read(catalogProvider.notifier).refreshFoodItems();
@@ -522,20 +524,7 @@ class _FeaturedFoodCard extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('₹${item['price']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: PlatosTheme.navy)),
-                      if (available)
-                        InkWell(
-                          onTap: () async {
-                            final err = await ref.read(cartProvider.notifier).addItem(foodItemId: item['id'] as String, quantity: 1);
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Added ${item['name']}')));
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(color: PlatosTheme.accent, borderRadius: BorderRadius.circular(8)),
-                            child: const Text('+ Add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-                          ),
-                        ),
+                      if (available) _CartStepperButton(item: item, compact: true),
                     ],
                   ),
                 ],
@@ -554,9 +543,11 @@ class MenuScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalog = ref.watch(catalogProvider);
+    final cart = ref.watch(cartProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cafeteria Menu')),
+      bottomNavigationBar: cart.totalCount > 0 ? _FloatingCartBar(cart: cart) : null,
       body: Column(
         children: [
           Padding(
@@ -666,23 +657,7 @@ class _FoodListCard extends ConsumerWidget {
                           ],
                         ),
                         available
-                            ? SizedBox(
-                                height: 34,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
-                                  onPressed: () async {
-                                    final err = await ref
-                                        .read(cartProvider.notifier)
-                                        .addItem(foodItemId: item['id'] as String, quantity: 1);
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(err ?? '${item['name']} added to cart')),
-                                      );
-                                    }
-                                  },
-                                  child: const Text('+ Add', style: TextStyle(fontSize: 12.5)),
-                                ),
-                              )
+                            ? _CartStepperButton(item: item)
                             : Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                 decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(8)),
@@ -695,6 +670,147 @@ class _FoodListCard extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CartStepperButton extends ConsumerWidget {
+  final Map<String, dynamic> item;
+  final bool compact;
+
+  const _CartStepperButton({required this.item, this.compact = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cart = ref.watch(cartProvider);
+    final foodId = item['id'].toString();
+    final cartItem = cart.findCartItemByFoodId(foodId);
+    final qty = (cartItem?['quantity'] as num?)?.toInt() ?? 0;
+
+    if (qty <= 0) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () async {
+          final err = await ref.read(cartProvider.notifier).addItem(foodItemId: foodId, quantity: 1);
+          if (context.mounted && err != null) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+          }
+        },
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 11 : 14, vertical: compact ? 6 : 7),
+          decoration: BoxDecoration(
+            color: PlatosTheme.accent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '+ Add',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: compact ? 11.5 : 12.5),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: PlatosTheme.accentLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: PlatosTheme.accent, width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+            onTap: () async {
+              final itemId = cartItem!['itemId'].toString();
+              final err = await ref.read(cartProvider.notifier).updateQuantity(itemId, qty - 1);
+              if (context.mounted && err != null) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+              }
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9, vertical: compact ? 4 : 5),
+              child: Icon(Icons.remove_rounded, size: compact ? 15 : 17, color: PlatosTheme.accent),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6),
+            child: Text(
+              '$qty',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: compact ? 12.5 : 13.5, color: PlatosTheme.navy),
+            ),
+          ),
+          InkWell(
+            borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+            onTap: () async {
+              final itemId = cartItem!['itemId'].toString();
+              final err = await ref.read(cartProvider.notifier).updateQuantity(itemId, qty + 1);
+              if (context.mounted && err != null) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+              }
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9, vertical: compact ? 4 : 5),
+              child: Icon(Icons.add_rounded, size: compact ? 15 : 17, color: PlatosTheme.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FloatingCartBar extends StatelessWidget {
+  final CartState cart;
+  const _FloatingCartBar({required this.cart});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: PlatosTheme.navy,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: PlatosTheme.navy.withValues(alpha: 0.25),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () => context.go('/cart'),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: PlatosTheme.accent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${cart.totalCount} item${cart.totalCount > 1 ? 's' : ''}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '₹${cart.totalAmount.toStringAsFixed(0)} (incl. tax)',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5),
+              ),
+            ),
+            const Text(
+              'View Cart',
+              style: TextStyle(color: Color(0xFFFDBA74), fontWeight: FontWeight.w800, fontSize: 13.5),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.arrow_forward_rounded, color: Color(0xFFFDBA74), size: 17),
+          ],
         ),
       ),
     );

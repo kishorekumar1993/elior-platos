@@ -244,6 +244,13 @@ class CartState {
   });
 
   int get totalCount => items.fold(0, (sum, i) => sum + ((i['quantity'] as num?)?.toInt() ?? 0));
+
+  Map<String, dynamic>? findCartItemByFoodId(String foodItemId) {
+    for (final i in items) {
+      if (i['foodItemId']?.toString() == foodItemId) return i;
+    }
+    return null;
+  }
 }
 
 class CartNotifier extends StateNotifier<CartState> {
