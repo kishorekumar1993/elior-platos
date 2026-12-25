@@ -27,9 +27,9 @@ router.get('/cafeterias', catalogCtrl.listCafeterias);
 router.post('/cafeterias', validate(createCafeteriaSchema), catalogCtrl.createCafeteria);
 router.get('/orders', orderCtrl.listOrders);
 router.get('/payments', orderCtrl.listPayments);
-router.get('/roles', adminCtrl.listRoles);
+router.get('/roles', requireRoles('SUPER_ADMIN'), adminCtrl.listRoles);
 router.put('/roles/:roleName/permissions', requireRoles('SUPER_ADMIN'), validate(updateRolePermissionsSchema), adminCtrl.updateRolePermissions);
-router.get('/audit-logs', adminCtrl.listAuditLogs);
-router.get('/events', adminCtrl.listPubSubEvents);
+router.get('/audit-logs', requireRoles('SUPER_ADMIN'), adminCtrl.listAuditLogs);
+router.get('/events', requireRoles('SUPER_ADMIN'), adminCtrl.listPubSubEvents);
 
 module.exports = router;

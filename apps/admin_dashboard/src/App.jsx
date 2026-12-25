@@ -13,6 +13,14 @@ function ProtectedRoute({ children }) {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 }
 
+function SuperAdminRoute({ children }) {
+  const { user } = useAuth();
+  if (user?.role !== 'SUPER_ADMIN') {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -35,7 +43,14 @@ export default function App() {
             <Route path="food" element={<FoodPage />} />
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="reports" element={<ReportsPage />} />
-            <Route path="roles" element={<RolesAuditPage />} />
+            <Route
+              path="roles"
+              element={
+                <SuperAdminRoute>
+                  <RolesAuditPage />
+                </SuperAdminRoute>
+              }
+            />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

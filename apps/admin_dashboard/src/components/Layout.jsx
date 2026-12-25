@@ -26,12 +26,14 @@ const NAV_ITEMS = [
   { to: '/food', label: 'Food & Categories', icon: UtensilsCrossed },
   { to: '/payments', label: 'Payments', icon: CreditCard },
   { to: '/reports', label: 'Reports & Analytics', icon: BarChart3 },
-  { to: '/roles', label: 'Roles & Audit Logs', icon: ShieldCheck },
+  { to: '/roles', label: 'Roles & Audit Logs', icon: ShieldCheck, superAdminOnly: true },
 ];
 
 export default function Layout() {
   const { user, logout, liveEvents } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.superAdminOnly || isSuperAdmin);
 
   return (
     <div className="layout">
@@ -54,7 +56,7 @@ export default function Layout() {
         </div>
 
         <nav style={{ flex: 1 }}>
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+          {visibleNavItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
@@ -98,6 +100,13 @@ export default function Layout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              className={`badge ${isSuperAdmin ? 'badge-info' : 'badge-neutral'}`}
+              style={{ gap: 6, padding: '6px 12px', fontWeight: 700 }}
+            >
+              <ShieldCheck size={13} />
+              <span>{isSuperAdmin ? 'SUPER ADMIN • Full Control' : 'ADMIN • Operations'}</span>
+            </div>
             <div className="badge badge-success" style={{ gap: 6, padding: '6px 12px' }}>
               <Radio size={13} />
               <span>Live Socket ({liveEvents.length} events)</span>

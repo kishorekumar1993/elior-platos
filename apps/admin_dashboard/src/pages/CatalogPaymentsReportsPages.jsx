@@ -371,61 +371,168 @@ export function ReportsPage() {
 export function RolesAuditPage() {
   const [roles, setRoles] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [editingRole, setEditingRole] = useState(null);
+  const [permText, setPermText] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadAll = () => {
+    Promise.all([
+      api.get('/admin/roles'),
+      api.get('/admin/audit-logs'),
+      api.get('/admin/events'),
+    ]).then(([rRes, aRes, eRes]) => {
+      setRoles(rRes.data.data || []);
+      setLogs(aRes.data.data || []);
+      setEvents(eRes.data.data || []);
+    });
+  };
 
   useEffect(() => {
-    Promise.all([api.get('/admin/roles'), api.get('/admin/audit-logs')]).then(([rRes, aRes]) => {
-      setRoles(rRes.data.data);
-      setLogs(aRes.data.data);
-    });
+    loadAll();
   }, []);
 
+  const openEdit = (role) => {
+    setEditingRole(role);
+    setPermText((role.permissions || []).join(', '));
+  };
+
+  const handleSavePerms = async (e) => {
+    e.preventDefault();
+    if (!editingRole) return;
+    setSaving(true);
+    try {
+      const permissions = permText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await api.put(`/admin/roles/${editingRole.name}/permissions`, { permissions });
+      setEditingRole(null);
+      loadAll();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <div className="grid-2">
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Role & Permission Matrix</h3>
-        {roles.map((r) => (
-          <div key={r.id} style={{ padding: '12px 0', borderBottom: '1px solid #f1f5f9' }}>
-            <div style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>{r.name}</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {(r.permissions || []).map((p) => (
-                <span key={p} className="badge badge-neutral">
-                  {p}
-                </span>
-              ))}
+    <div>
+      <div style={{ marginBottom: 16 }}>
+        <h2 style={{ margin: 0, fontSize: 22 }}>Super Admin Security, Roles & Audit Logs</h2>
+        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
+          Exclusive Super Admin console to manage RBAC role permissions, security audit trails, and Pub/Sub event logs.
+        </p>
+      </div>
+
+      <div className="grid-2" style={{ marginBottom: 20 }}>
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Role & Permission Matrix</h3>
+          {roles.map((r) => (
+            <div key={r.id} style={{ padding: '12px 0', borderBottom: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <div style={{ fontWeight: 700, color: 'var(--accent)' }}>{r.name}</div>
+                <button className="btn btn-secondary btn-sm" onClick={() => openEdit(r)}>
+                  Edit Permissions
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {(r.permissions || []).map((p) => (
+                  <span key={p} className="badge badge-neutral">
+                    {p}
+                  </span>
+                ))}
+              </div>
             </div>
+          ))}
+        </div>
+
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Recent Audit Logs</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Actor</th>
+                  <th>Entity</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.slice(0, 15).map((l) => (
+                  <tr key={l.id}>
+                    <td style={{ fontWeight: 600 }}>{l.action}</td>
+                    <td>
+                      {l.actorName} ({l.actorRole})
+                    </td>
+                    <td>
+                      {l.entityType}/{l.entityId}
+                    </td>
+                    <td style={{ fontSize: 11.5 }}>{new Date(l.createdAt).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
+        </div>
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Recent Audit Logs</h3>
+        <h3 style={{ marginTop: 0 }}>Recent Pub/Sub Event Bus Stream</h3>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Action</th>
-                <th>Actor</th>
-                <th>Entity</th>
-                <th>Time</th>
+                <th>Event ID</th>
+                <th>Type</th>
+                <th>Order / Entity</th>
+                <th>Timestamp</th>
               </tr>
             </thead>
             <tbody>
-              {logs.slice(0, 15).map((l) => (
-                <tr key={l.id}>
-                  <td style={{ fontWeight: 600 }}>{l.action}</td>
-                  <td>
-                    {l.actorName} ({l.actorRole})
-                  </td>
-                  <td>
-                    {l.entityType}/{l.entityId}
-                  </td>
-                  <td style={{ fontSize: 11.5 }}>{new Date(l.createdAt).toLocaleString()}</td>
+              {events.slice(0, 10).map((evt) => (
+                <tr key={evt.eventId}>
+                  <td style={{ fontWeight: 600 }}>{evt.eventId}</td>
+                  <td><span className="badge badge-info">{evt.eventType}</span></td>
+                  <td>{evt.orderId || evt.entityId || '-'}</td>
+                  <td style={{ fontSize: 11.5 }}>{new Date(evt.timestamp).toLocaleString()}</td>
                 </tr>
               ))}
+              {events.length === 0 && (
+                <tr>
+                  <td colSpan={4} style={{ color: 'var(--text-muted)' }}>No recent events published yet.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {editingRole && (
+        <div className="modal-backdrop" onClick={() => setEditingRole(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0 }}>Edit Permissions • {editingRole.name}</h3>
+            <form onSubmit={handleSavePerms} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <label style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Comma-separated permissions:
+              </label>
+              <textarea
+                rows={4}
+                value={permText}
+                onChange={(e) => setPermText(e.target.value)}
+                required
+              />
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditingRole(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Permissions'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

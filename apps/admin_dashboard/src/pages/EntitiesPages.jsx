@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, XCircle, Power } from 'lucide-react';
+import { Plus, CheckCircle2, XCircle, Power, Lock } from 'lucide-react';
 import api from '../api/client';
 import StatusBadge from '../components/StatusBadge';
+import { useAuth } from '../context/AuthContext';
 
 export function CafeteriasPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const [cafeterias, setCafeterias] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({ name: '', officeLocation: '', building: '', operatingHours: '08:00 - 20:00' });
@@ -38,9 +41,15 @@ export function CafeteriasPage() {
             Configure office cafeterias, operating hours, pickup slots, and vendor mappings.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>
-          <Plus size={16} /> Add Cafeteria
-        </button>
+        {isSuperAdmin ? (
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={16} /> Add Cafeteria
+          </button>
+        ) : (
+          <span className="badge badge-neutral" style={{ padding: '7px 12px', gap: 6 }}>
+            <Lock size={13} /> Super Admin Only to Create
+          </span>
+        )}
       </div>
 
       <div className="card">
