@@ -486,17 +486,79 @@ class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
           (o['employeeId']?.toString() ?? '').toLowerCase().contains(q);
     }).toList();
 
+    final newCount = ops.orders.where((o) => o['status'] == 'NEW').length;
+    final activeCount = ops.orders.where((o) => ['NEW', 'ACCEPTED', 'PREPARING', 'READY FOR PICKUP'].contains(o['status'])).length;
+    final historyCount = ops.orders.where((o) => ['COMPLETED', 'REJECTED', 'CANCELLED'].contains(o['status'])).length;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kitchen Order Queue'),
-        actions: [
-          IconButton(onPressed: () => ref.read(vendorOpsProvider.notifier).refreshAll(), icon: const Icon(Icons.refresh)),
-        ],
-      ),
       body: Column(
         children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 14, 16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kitchen Order Queue',
+                          style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Accept, prepare & verify pickup OTPs',
+                          style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                      onPressed: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
+                      icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                      tooltip: 'Refresh Orders',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _OrderFilterPill(
+                      label: 'New ($newCount)',
+                      selected: filter == 'NEW',
+                      accentColor: VendorTheme.accent,
+                      onTap: () => ref.read(vendorOrderFilterProvider.notifier).state = 'NEW',
+                    ),
+                    const SizedBox(width: 8),
+                    _OrderFilterPill(
+                      label: 'In Kitchen ($activeCount)',
+                      selected: filter == 'ACTIVE',
+                      accentColor: VendorTheme.indigo,
+                      onTap: () => ref.read(vendorOrderFilterProvider.notifier).state = 'ACTIVE',
+                    ),
+                    const SizedBox(width: 8),
+                    _OrderFilterPill(
+                      label: 'History ($historyCount)',
+                      selected: filter == 'HISTORY',
+                      accentColor: VendorTheme.teal,
+                      onTap: () => ref.read(vendorOrderFilterProvider.notifier).state = 'HISTORY',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               decoration: const InputDecoration(
                 hintText: 'Search by Order ID, Employee name or ID...',
@@ -505,28 +567,80 @@ class _VendorOrdersScreenState extends ConsumerState<VendorOrdersScreen> {
               onChanged: (v) => setState(() => _search = v),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'NEW', label: Text('New')),
-                ButtonSegment(value: 'ACTIVE', label: Text('In Kitchen')),
-                ButtonSegment(value: 'HISTORY', label: Text('History')),
-              ],
-              selected: {filter},
-              onSelectionChanged: (s) => ref.read(vendorOrderFilterProvider.notifier).state = s.first,
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
+              child: filtered.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 80),
+                        Center(
+                          child: Column(
+                            children: [
+                              Icon(Icons.receipt_long_outlined, size: 42, color: VendorTheme.muted),
+                              SizedBox(height: 10),
+                              Text(
+                                'No orders match this filter.',
+                                style: TextStyle(color: VendorTheme.muted, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      itemCount: filtered.length,
+                      itemBuilder: (_, idx) => _VendorOrderCard(order: filtered[idx]),
+                    ),
             ),
           ),
-          Expanded(
-            child: filtered.isEmpty
-                ? const Center(child: Text('No orders match this filter.', style: TextStyle(color: VendorTheme.muted)))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, idx) => _VendorOrderCard(order: filtered[idx]),
-                  ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+class _OrderFilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _OrderFilterPill({
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? accentColor : Colors.white.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? accentColor : Colors.white.withValues(alpha: 0.15),
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
+        ),
       ),
     );
   }

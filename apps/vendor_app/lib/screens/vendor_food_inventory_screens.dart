@@ -307,154 +307,242 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Menu & Inventory'),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-                onPressed: () => _showFoodModal(context, ops.categories),
-                icon: const Icon(Icons.add, size: 17),
-                label: const Text('Add Dish', style: TextStyle(fontSize: 12.5)),
-              ),
-            ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Menu Catalog'),
-              Tab(text: 'Live Inventory'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            // TAB 1: MENU CATALOG
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: TextField(
-                    decoration: const InputDecoration(hintText: 'Search menu dishes...', prefixIcon: Icon(Icons.search_rounded)),
-                    onChanged: (v) => setState(() => _foodSearch = v),
+        body: NestedScrollView(
+          headerSliverBuilder: (_, __) => [
+            SliverAppBar(
+              pinned: true,
+              expandedHeight: 114,
+              backgroundColor: VendorTheme.navy,
+              foregroundColor: Colors.white,
+              flexibleSpace: FlexibleSpaceBar(
+                background: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
                   ),
-                ),
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(18, 44, 16, 48),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: const Text('All'),
-                          selected: _selectedCategoryId == null,
-                          onSelected: (_) => setState(() => _selectedCategoryId = null),
-                        ),
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Menu & Live Inventory',
+                            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Manage dishes, pricing & real-time stock',
+                            style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                          ),
+                        ],
                       ),
-                      ...ops.categories.map((cat) => Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(cat['name'].toString()),
-                              selected: _selectedCategoryId == cat['id'],
-                              onSelected: (_) => setState(() => _selectedCategoryId = cat['id'].toString()),
-                            ),
-                          )),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: VendorTheme.accent,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        ),
+                        onPressed: () => _showFoodModal(context, ops.categories),
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        label: const Text('Add Dish', style: TextStyle(fontSize: 12.5)),
+                      ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: filteredFoods.isEmpty
-                      ? const Center(child: Text('No menu items found.', style: TextStyle(color: VendorTheme.muted)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filteredFoods.length,
-                          itemBuilder: (_, idx) {
-                            final item = filteredFoods[idx];
-                            final img = item['imageUrl']?.toString() ?? '';
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Row(
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Container(
-                                        width: 74,
-                                        height: 74,
-                                        color: VendorTheme.indigoLight,
-                                        child: img.isNotEmpty
-                                            ? Image.network(
-                                                img,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, color: VendorTheme.indigo),
-                                              )
-                                            : const Icon(Icons.fastfood, color: VendorTheme.indigo),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(item['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
-                                          const SizedBox(height: 3),
-                                          Text('₹${item['price']} • ${item['prepTimeMinutes']}m • Stock: ${item['stock']}',
-                                              style: const TextStyle(fontSize: 12, color: VendorTheme.muted, fontWeight: FontWeight.w600)),
-                                          const SizedBox(height: 6),
-                                          Row(
+              ),
+              bottom: const TabBar(
+                indicatorColor: VendorTheme.accent,
+                indicatorWeight: 3,
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white60,
+                labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                tabs: [
+                  Tab(text: 'Menu Catalog'),
+                  Tab(text: 'Live Inventory'),
+                ],
+              ),
+            ),
+          ],
+          body: TabBarView(
+            children: [
+              // TAB 1: MENU CATALOG
+              RefreshIndicator(
+                onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: TextField(
+                        decoration: const InputDecoration(hintText: 'Search menu dishes...', prefixIcon: Icon(Icons.search_rounded)),
+                        onChanged: (v) => setState(() => _foodSearch = v),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 42,
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('All (${ops.foodItems.length})'),
+                              selected: _selectedCategoryId == null,
+                              onSelected: (_) => setState(() => _selectedCategoryId = null),
+                            ),
+                          ),
+                          ...ops.categories.map((cat) => Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(cat['name'].toString()),
+                                  selected: _selectedCategoryId == cat['id'],
+                                  onSelected: (_) => setState(() => _selectedCategoryId = cat['id'].toString()),
+                                ),
+                              )),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: filteredFoods.isEmpty
+                          ? ListView(
+                              children: const [
+                                SizedBox(height: 80),
+                                Center(child: Text('No menu items found.', style: TextStyle(color: VendorTheme.muted))),
+                              ],
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredFoods.length,
+                              itemBuilder: (_, idx) {
+                                final item = filteredFoods[idx];
+                                final img = item['imageUrl']?.toString() ?? '';
+                                final isAvail = item['isAvailable'] == true;
+                                final isVeg = item['isVeg'] == true;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(color: VendorTheme.border),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Row(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(14),
+                                          child: Container(
+                                            width: 78,
+                                            height: 78,
+                                            color: VendorTheme.indigoLight,
+                                            child: img.isNotEmpty
+                                                ? Image.network(
+                                                    img,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, __, ___) => const Icon(Icons.fastfood_rounded, color: VendorTheme.indigo),
+                                                  )
+                                                : const Icon(Icons.fastfood_rounded, color: VendorTheme.indigo),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: item['isVeg'] == true ? VendorTheme.tealLight : const Color(0xFFFEF2F2),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  item['isVeg'] == true ? 'VEG' : 'NON-VEG',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: item['isVeg'] == true ? VendorTheme.teal : VendorTheme.danger,
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    width: 10,
+                                                    height: 10,
+                                                    decoration: BoxDecoration(
+                                                      color: isVeg ? VendorTheme.teal : VendorTheme.danger,
+                                                      shape: BoxShape.circle,
+                                                    ),
                                                   ),
-                                                ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      item['name'].toString(),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: VendorTheme.navy),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                              const SizedBox(width: 10),
-                                              InkWell(
-                                                onTap: () => _showFoodModal(context, ops.categories, existing: item),
-                                                child: const Text('Edit Dish',
-                                                    style: TextStyle(fontSize: 12, color: VendorTheme.indigo, fontWeight: FontWeight.w700)),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                '₹${item['price']} • ${item['prepTimeMinutes']}m • Stock: ${item['stock']}',
+                                                style: const TextStyle(fontSize: 12.5, color: VendorTheme.muted, fontWeight: FontWeight.w600),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Row(
+                                                children: [
+                                                  if (item['isFeatured'] == true)
+                                                    Container(
+                                                      margin: const EdgeInsets.only(right: 6),
+                                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: VendorTheme.accentLight,
+                                                        borderRadius: BorderRadius.circular(6),
+                                                      ),
+                                                      child: const Text(
+                                                        'FEATURED',
+                                                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: VendorTheme.accent),
+                                                      ),
+                                                    ),
+                                                  InkWell(
+                                                    onTap: () => _showFoodModal(context, ops.categories, existing: item),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: VendorTheme.indigoLight,
+                                                        borderRadius: BorderRadius.circular(8),
+                                                      ),
+                                                      child: const Row(
+                                                        children: [
+                                                          Icon(Icons.edit_outlined, size: 12, color: VendorTheme.indigo),
+                                                          SizedBox(width: 4),
+                                                          Text('Edit',
+                                                              style: TextStyle(fontSize: 11.5, color: VendorTheme.indigo, fontWeight: FontWeight.w700)),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ],
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    Column(
-                                      children: [
-                                        Switch(
-                                          value: item['isAvailable'] == true,
-                                          onChanged: (v) =>
-                                              ref.read(vendorOpsProvider.notifier).toggleAvailability(item['id'].toString(), v),
                                         ),
-                                        IconButton(
-                                          visualDensity: VisualDensity.compact,
-                                          icon: const Icon(Icons.delete_outline, color: VendorTheme.danger, size: 19),
-                                          onPressed: () => ref.read(vendorOpsProvider.notifier).removeFoodItem(item['id'].toString()),
+                                        Column(
+                                          children: [
+                                            Switch(
+                                              value: isAvail,
+                                              onChanged: (v) =>
+                                                  ref.read(vendorOpsProvider.notifier).toggleAvailability(item['id'].toString(), v),
+                                            ),
+                                            IconButton(
+                                              visualDensity: VisualDensity.compact,
+                                              icon: const Icon(Icons.delete_outline_rounded, color: VendorTheme.danger, size: 19),
+                                              onPressed: () => ref.read(vendorOpsProvider.notifier).removeFoodItem(item['id'].toString()),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
 
             // TAB 2: LIVE INVENTORY
             RefreshIndicator(
@@ -708,6 +796,7 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
           ],
         ),
       ),
+    ),
     );
   }
 }
