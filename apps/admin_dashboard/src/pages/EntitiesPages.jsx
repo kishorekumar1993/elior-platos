@@ -1,5 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, XCircle, Power, Lock } from 'lucide-react';
+import {
+  Plus,
+  CheckCircle2,
+  XCircle,
+  Power,
+  Lock,
+  Search,
+  Store,
+  TrendingUp,
+  Clock,
+  Eye,
+  LayoutGrid,
+  List,
+  RefreshCw,
+  Mail,
+  Phone,
+  Building2,
+} from 'lucide-react';
 import api from '../api/client';
 import StatusBadge from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
@@ -139,17 +156,76 @@ export function CafeteriasPage() {
 export function VendorsPage() {
   const [vendors, setVendors] = useState([]);
   const [cafeterias, setCafeterias] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [foodItems, setFoodItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [cafFilter, setCafFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState('GRID'); // GRID | TABLE
   const [showModal, setShowModal] = useState(false);
+  const [selectedVendor, setSelectedVendor] = useState(null);
   const [form, setForm] = useState({ name: '', businessName: '', email: '', phone: '', cafeteriaId: 'CAF001' });
 
   const load = async () => {
-    const [vRes, cRes] = await Promise.all([api.get('/admin/vendors'), api.get('/admin/cafeterias')]);
-    setVendors(vRes.data.data);
-    setCafeterias(cRes.data.data);
+    setLoading(true);
+    try {
+      const [vRes, cRes, oRes, fRes] = await Promise.all([
+        api.get('/admin/vendors'),
+        api.get('/admin/cafeterias'),
+        api.get('/admin/orders'),
+        api.get('/food-items'),
+      ]);
+      setVendors(vRes.data.data || []);
+      setCafeterias(cRes.data.data || []);
+      setOrders(oRes.data.data || []);
+      setFoodItems(fRes.data.data || []);
+    } finally {
+      setLoading(false);
+    }
   };
+
   useEffect(() => {
     load();
   }, []);
+
+  const cafeteriaMap = Object.fromEntries(cafeterias.map((c) => [c.id, c.name]));
+
+  const getVendorMetrics = (vendorId) => {
+    const vOrders = orders.filter((o) => o.vendorId === vendorId);
+    const vSales = vOrders
+      .filter((o) => o.paymentStatus === 'SUCCESS' && !['REJECTED', 'CANCELLED'].contains?.(o.status) && !['REJECTED', 'CANCELLED'].includes(o.status))
+      .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const vItems = foodItems.filter((f) => f.vendorId === vendorId).length;
+    return {
+      orderCount: vOrders.length,
+      completedCount: vOrders.filter((o) => o.status === 'COMPLETED').length,
+      sales: vSales,
+      itemCount: vItems,
+    };
+  };
+
+  const totalRevenue = vendors.reduce((sum, v) => sum + getVendorMetrics(v.id).sales, 0);
+  const approvedCount = vendors.filter((v) => v.approvalStatus === 'APPROVED' && v.status === 'ACTIVE').length;
+  const pendingCount = vendors.filter((v) => v.approvalStatus === 'PENDING').length;
+
+  const filteredVendors = vendors.filter((v) => {
+    if (cafFilter !== 'ALL' && v.cafeteriaId !== cafFilter) return false;
+    if (statusFilter === 'APPROVED' && v.approvalStatus !== 'APPROVED') return false;
+    if (statusFilter === 'PENDING' && v.approvalStatus !== 'PENDING') return false;
+    if (statusFilter === 'REJECTED' && v.approvalStatus !== 'REJECTED') return false;
+    if (statusFilter === 'INACTIVE' && v.status !== 'INACTIVE') return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return (
+        v.name?.toLowerCase().includes(q) ||
+        v.businessName?.toLowerCase().includes(q) ||
+        v.id?.toLowerCase().includes(q) ||
+        v.email?.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -159,73 +235,413 @@ export function VendorsPage() {
     load();
   };
 
+  const toggleVendorStatus = async (v) => {
+    const nextStatus = v.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    await api.patch(`/vendors/${v.id}`, { status: nextStatus });
+    if (selectedVendor?.id === v.id) {
+      setSelectedVendor({ ...v, status: nextStatus });
+    }
+    load();
+  };
+
+  const handleApprove = async (v) => {
+    await api.post(`/vendors/${v.id}/approve`);
+    if (selectedVendor?.id === v.id) {
+      setSelectedVendor({ ...v, approvalStatus: 'APPROVED', status: 'ACTIVE' });
+    }
+    load();
+  };
+
+  const handleReject = async (v) => {
+    await api.post(`/vendors/${v.id}/reject`);
+    if (selectedVendor?.id === v.id) {
+      setSelectedVendor({ ...v, approvalStatus: 'REJECTED', status: 'INACTIVE' });
+    }
+    load();
+  };
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      {/* Page Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 22 }}>Vendor Management</h2>
+          <h2 style={{ margin: 0, fontSize: 23, fontWeight: 800 }}>Vendor Kitchen Management</h2>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-            Onboard cafeteria kitchens, approve applications, and control vendor access.
+            Onboard cafeteria kitchens, monitor live sales performance, approve applications, and control access.
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>
-          <Plus size={16} /> Add Vendor
-        </button>
-      </div>
-
-      <div className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Vendor Name</th>
-                <th>Email / Phone</th>
-                <th>Cafeteria</th>
-                <th>Approval</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {vendors.map((v) => (
-                <tr key={v.id}>
-                  <td style={{ fontWeight: 700 }}>{v.id}</td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{v.name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{v.businessName}</div>
-                  </td>
-                  <td>
-                    <div>{v.email}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{v.phone}</div>
-                  </td>
-                  <td>{v.cafeteriaId}</td>
-                  <td>
-                    <StatusBadge value={v.approvalStatus} />
-                  </td>
-                  <td>
-                    <StatusBadge value={v.status} />
-                  </td>
-                  <td style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      className="btn btn-success btn-sm"
-                      onClick={() => api.post(`/vendors/${v.id}/approve`).then(load)}
-                    >
-                      <CheckCircle2 size={13} /> Approve
-                    </button>
-                    <button
-                      className="btn btn-danger btn-sm"
-                      onClick={() => api.post(`/vendors/${v.id}/reject`).then(load)}
-                    >
-                      <XCircle size={13} /> Reject
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="btn btn-secondary" onClick={load}>
+            <RefreshCw size={15} /> Refresh
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={16} /> Onboard Vendor
+          </button>
         </div>
       </div>
+
+      {/* KPI Summary Cards */}
+      <div className="kpi-grid" style={{ marginBottom: 18 }}>
+        <div className="card" style={{ borderLeft: '4px solid var(--indigo)', padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Kitchens</span>
+            <Store size={18} color="var(--indigo)" />
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 6 }}>{vendors.length}</div>
+        </div>
+
+        <div className="card" style={{ borderLeft: '4px solid var(--teal)', padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active & Approved</span>
+            <CheckCircle2 size={18} color="var(--teal)" />
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 6, color: 'var(--teal)' }}>{approvedCount}</div>
+        </div>
+
+        <div className="card" style={{ borderLeft: '4px solid var(--warning)', padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Pending Review</span>
+            <Clock size={18} color="var(--warning)" />
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 6, color: 'var(--warning)' }}>{pendingCount}</div>
+        </div>
+
+        <div className="card" style={{ borderLeft: '4px solid var(--accent)', padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Vendor Sales</span>
+            <TrendingUp size={18} color="var(--accent)" />
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, marginTop: 6, color: 'var(--accent)' }}>
+            ₹{totalRevenue.toLocaleString()}
+          </div>
+        </div>
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="card" style={{ padding: 14, marginBottom: 18 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', flex: 1 }}>
+            <div style={{ position: 'relative', minWidth: 240, flex: '1 1 240px', maxWidth: 340 }}>
+              <Search size={15} color="#64748b" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                className="input"
+                style={{ paddingLeft: 36 }}
+                placeholder="Search vendor name, ID or email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
+            <select
+              value={cafFilter}
+              onChange={(e) => setCafFilter(e.target.value)}
+              style={{ width: 'auto', minWidth: 180 }}
+            >
+              <option value="ALL">All Cafeterias</option>
+              {cafeterias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['ALL', 'APPROVED', 'PENDING', 'REJECTED', 'INACTIVE'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className={`btn btn-sm ${statusFilter === st ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${viewMode === 'GRID' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ border: 'none' }}
+              onClick={() => setViewMode('GRID')}
+            >
+              <LayoutGrid size={14} /> Cards
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${viewMode === 'TABLE' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ border: 'none' }}
+              onClick={() => setViewMode('TABLE')}
+            >
+              <List size={14} /> Table
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {loading && vendors.length === 0 ? (
+        <div className="card">Loading vendor kitchens...</div>
+      ) : filteredVendors.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+          No vendors match your current search or filter.
+        </div>
+      ) : viewMode === 'GRID' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 18 }}>
+          {filteredVendors.map((v) => {
+            const metrics = getVendorMetrics(v.id);
+            const isApproved = v.approvalStatus === 'APPROVED';
+            const isActive = v.status === 'ACTIVE';
+
+            return (
+              <div
+                key={v.id}
+                className="card"
+                style={{
+                  padding: 0,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderTop: `4px solid ${isApproved && isActive ? 'var(--teal)' : v.approvalStatus === 'PENDING' ? 'var(--warning)' : 'var(--danger)'}`,
+                }}
+              >
+                <div style={{ padding: 18, flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div
+                        style={{
+                          width: 46,
+                          height: 46,
+                          borderRadius: 12,
+                          background: 'var(--indigo-soft)',
+                          color: 'var(--indigo)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontWeight: 800,
+                          fontSize: 16,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {(v.name || 'V').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: 16 }}>{v.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {v.id} • {v.businessName}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <StatusBadge value={v.approvalStatus} />
+                      <StatusBadge value={v.status} />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 14 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Building2 size={14} color="var(--indigo)" />
+                      <span style={{ color: 'var(--text)', fontWeight: 600 }}>
+                        {cafeteriaMap[v.cafeteriaId] || v.cafeteriaId}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Mail size={14} />
+                      <span>{v.email}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Phone size={14} />
+                      <span>{v.phone || 'Not provided'}</span>
+                    </div>
+                  </div>
+
+                  {/* Mini Metrics Strip */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: 8,
+                      background: '#f8fafc',
+                      padding: 10,
+                      borderRadius: 12,
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>ORDERS</div>
+                      <div style={{ fontSize: 15, fontWeight: 800 }}>{metrics.orderCount}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>DISHES</div>
+                      <div style={{ fontSize: 15, fontWeight: 800 }}>{metrics.itemCount}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600 }}>SALES</div>
+                      <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--teal)' }}>₹{metrics.sales}</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card Footer Actions */}
+                <div
+                  style={{
+                    padding: '12px 18px',
+                    background: '#f8fafc',
+                    borderTop: '1px solid var(--border)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <button className="btn btn-secondary btn-sm" onClick={() => setSelectedVendor(v)}>
+                    <Eye size={13} /> Details
+                  </button>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {v.approvalStatus !== 'APPROVED' && (
+                      <button className="btn btn-success btn-sm" onClick={() => handleApprove(v)}>
+                        <CheckCircle2 size={13} /> Approve
+                      </button>
+                    )}
+                    {v.approvalStatus !== 'REJECTED' && (
+                      <button className="btn btn-danger btn-sm" onClick={() => handleReject(v)}>
+                        <XCircle size={13} /> Reject
+                      </button>
+                    )}
+                    <button className="btn btn-secondary btn-sm" onClick={() => toggleVendorStatus(v)}>
+                      <Power size={13} /> {isActive ? 'Disable' : 'Enable'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card">
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vendor</th>
+                  <th>Contact</th>
+                  <th>Cafeteria</th>
+                  <th>Orders / Sales</th>
+                  <th>Approval</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredVendors.map((v) => {
+                  const metrics = getVendorMetrics(v.id);
+                  return (
+                    <tr key={v.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{v.name}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {v.id} • {v.businessName}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{v.email}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{v.phone}</div>
+                      </td>
+                      <td>{cafeteriaMap[v.cafeteriaId] || v.cafeteriaId}</td>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>₹{metrics.sales.toLocaleString()}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {metrics.orderCount} orders • {metrics.itemCount} items
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge value={v.approvalStatus} />
+                      </td>
+                      <td>
+                        <StatusBadge value={v.status} />
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button className="btn btn-secondary btn-sm" onClick={() => setSelectedVendor(v)}>
+                            <Eye size={13} /> Details
+                          </button>
+                          <button className="btn btn-success btn-sm" onClick={() => handleApprove(v)}>
+                            <CheckCircle2 size={13} /> Approve
+                          </button>
+                          <button className="btn btn-danger btn-sm" onClick={() => handleReject(v)}>
+                            <XCircle size={13} /> Reject
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Vendor Detail Modal */}
+      {selectedVendor && (
+        <div className="modal-backdrop" onClick={() => setSelectedVendor(null)}>
+          <div className="modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>{selectedVendor.name}</h3>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                  {selectedVendor.id} • {selectedVendor.businessName}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <StatusBadge value={selectedVendor.approvalStatus} />
+                <StatusBadge value={selectedVendor.status} />
+              </div>
+            </div>
+
+            {(() => {
+              const m = getVendorMetrics(selectedVendor.id);
+              return (
+                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 16 }}>
+                  <div className="card" style={{ padding: 12 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Total Orders</div>
+                    <div style={{ fontSize: 20, fontWeight: 800 }}>{m.orderCount}</div>
+                  </div>
+                  <div className="card" style={{ padding: 12 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Completed</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--teal)' }}>{m.completedCount}</div>
+                  </div>
+                  <div className="card" style={{ padding: 12 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Revenue</div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent)' }}>₹{m.sales}</div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div style={{ display: 'grid', gap: 8, fontSize: 13.5, marginBottom: 18 }}>
+              <div><strong>Email:</strong> {selectedVendor.email}</div>
+              <div><strong>Phone:</strong> {selectedVendor.phone || '-'}</div>
+              <div><strong>Assigned Cafeteria:</strong> {cafeteriaMap[selectedVendor.cafeteriaId] || selectedVendor.cafeteriaId}</div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button className="btn btn-success btn-sm" onClick={() => handleApprove(selectedVendor)}>
+                <CheckCircle2 size={14} /> Approve
+              </button>
+              <button className="btn btn-danger btn-sm" onClick={() => handleReject(selectedVendor)}>
+                <XCircle size={14} /> Reject
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={() => toggleVendorStatus(selectedVendor)}>
+                <Power size={14} /> {selectedVendor.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={() => setSelectedVendor(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-backdrop" onClick={() => setShowModal(false)}>
