@@ -42,141 +42,197 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(isEdit ? 'Edit Menu Dish' : 'Add New Dish'),
-          content: SingleChildScrollView(
+        builder: (ctx, setState) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (imageCtrl.text.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.network(
-                        imageCtrl.text.trim(),
-                        height: 110,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          height: 110,
-                          color: VendorTheme.indigoLight,
-                          child: const Icon(Icons.broken_image, color: VendorTheme.indigo),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+                  decoration: const BoxDecoration(
+                    color: VendorTheme.navy,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: VendorTheme.accent.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.restaurant_menu_rounded, color: VendorTheme.accent, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isEdit ? 'Edit Menu Dish' : 'Add New Dish',
+                          style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800),
                         ),
                       ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (imageCtrl.text.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                imageCtrl.text.trim(),
+                                height: 115,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  height: 115,
+                                  color: VendorTheme.indigoLight,
+                                  child: const Icon(Icons.broken_image, color: VendorTheme.indigo),
+                                ),
+                              ),
+                            ),
+                          ),
+                        TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Dish Name *')),
+                        const SizedBox(height: 10),
+                        TextField(controller: descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: ingredientsCtrl,
+                          decoration: const InputDecoration(labelText: 'Ingredients (comma-separated)'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: imageCtrl,
+                          decoration: const InputDecoration(labelText: 'Food Image URL (https://...)'),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                  controller: priceCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(labelText: 'Price (₹) *')),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                  controller: prepCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(labelText: 'Prep (mins)')),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                  controller: stockCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(labelText: 'Stock Qty')),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                  controller: thresholdCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(labelText: 'Low Alert At')),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: catId,
+                          decoration: const InputDecoration(labelText: 'Category'),
+                          items: categories
+                              .map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setState(() => catId = v);
+                          },
+                        ),
+                        CheckboxListTile(
+                          value: isVeg,
+                          onChanged: (v) => setState(() => isVeg = v ?? true),
+                          title: const Text('Vegetarian Dish', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                        CheckboxListTile(
+                          value: isFeatured,
+                          onChanged: (v) => setState(() => isFeatured = v ?? false),
+                          title: const Text('Mark as Featured Today', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                        ),
+                      ],
                     ),
                   ),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Dish Name *')),
-                const SizedBox(height: 8),
-                TextField(controller: descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: ingredientsCtrl,
-                  decoration: const InputDecoration(labelText: 'Ingredients (comma-separated)'),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: imageCtrl,
-                  decoration: const InputDecoration(labelText: 'Food Image URL (https://...)'),
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                          controller: priceCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Price (₹) *')),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                          controller: prepCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Prep (mins)')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                          controller: stockCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Stock Qty')),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                          controller: thresholdCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Low Alert At')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: catId,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: categories
-                      .map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => catId = v);
-                  },
-                ),
-                CheckboxListTile(
-                  value: isVeg,
-                  onChanged: (v) => setState(() => isVeg = v ?? true),
-                  title: const Text('Vegetarian Dish'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                CheckboxListTile(
-                  value: isFeatured,
-                  onChanged: (v) => setState(() => isFeatured = v ?? false),
-                  title: const Text('Mark as Featured Today'),
-                  contentPadding: EdgeInsets.zero,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            final ingredients = ingredientsCtrl.text
+                                .split(',')
+                                .map((s) => s.trim())
+                                .where((s) => s.isNotEmpty)
+                                .toList();
+                            final payload = {
+                              'name': nameCtrl.text.trim(),
+                              'description': descCtrl.text.trim(),
+                              'ingredients': ingredients,
+                              'imageUrl': imageCtrl.text.trim(),
+                              'price': double.tryParse(priceCtrl.text) ?? 100,
+                              'stock': int.tryParse(stockCtrl.text) ?? 20,
+                              'lowStockThreshold': int.tryParse(thresholdCtrl.text) ?? 5,
+                              'prepTimeMinutes': int.tryParse(prepCtrl.text) ?? 15,
+                              'categoryId': catId,
+                              'isVeg': isVeg,
+                              'isFeatured': isFeatured,
+                            };
+                            final err = isEdit
+                                ? await ref.read(vendorOpsProvider.notifier).updateFoodItem(existing['id'].toString(), payload)
+                                : await ref.read(vendorOpsProvider.notifier).createFoodItem(payload);
+                            if (ctx.mounted) {
+                              Navigator.pop(ctx);
+                              if (err != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                              }
+                            }
+                          },
+                          child: Text(isEdit ? 'Save Dish' : 'Add Dish'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final ingredients = ingredientsCtrl.text
-                    .split(',')
-                    .map((s) => s.trim())
-                    .where((s) => s.isNotEmpty)
-                    .toList();
-                final payload = {
-                  'name': nameCtrl.text.trim(),
-                  'description': descCtrl.text.trim(),
-                  'ingredients': ingredients,
-                  'imageUrl': imageCtrl.text.trim(),
-                  'price': double.tryParse(priceCtrl.text) ?? 100,
-                  'stock': int.tryParse(stockCtrl.text) ?? 20,
-                  'lowStockThreshold': int.tryParse(thresholdCtrl.text) ?? 5,
-                  'prepTimeMinutes': int.tryParse(prepCtrl.text) ?? 15,
-                  'categoryId': catId,
-                  'isVeg': isVeg,
-                  'isFeatured': isFeatured,
-                };
-                final err = isEdit
-                    ? await ref.read(vendorOpsProvider.notifier).updateFoodItem(existing['id'].toString(), payload)
-                    : await ref.read(vendorOpsProvider.notifier).createFoodItem(payload);
-                if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                  if (err != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                  }
-                }
-              },
-              child: Text(isEdit ? 'Save Dish' : 'Add Dish'),
-            ),
-          ],
         ),
       ),
     );
@@ -190,48 +246,132 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text('Adjust Stock • ${inv['foodName']}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Current Stock: ${inv['stock']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Add (+)')),
-                  ButtonSegment(value: false, label: Text('Reduce (-)')),
-                ],
-                selected: {isAdd},
-                onSelectionChanged: (s) => setState(() => isAdd = s.first),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: deltaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quantity')),
-              const SizedBox(height: 8),
-              TextField(controller: reasonCtrl, decoration: const InputDecoration(labelText: 'Reason')),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                final qty = int.tryParse(deltaCtrl.text.trim()) ?? 0;
-                if (qty <= 0) return;
-                final err = await ref.read(vendorOpsProvider.notifier).adjustInventory(
-                      inv['foodItemId'].toString(),
-                      isAdd ? qty : -qty,
-                      reasonCtrl.text.trim().isEmpty ? 'Manual adjustment' : reasonCtrl.text.trim(),
-                    );
-                if (ctx.mounted) {
-                  Navigator.pop(ctx);
-                  if (err != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                  }
-                }
-              },
-              child: const Text('Apply'),
+        builder: (ctx, setState) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+                  decoration: const BoxDecoration(
+                    color: VendorTheme.navy,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: VendorTheme.indigo.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Adjust Stock',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              inv['foodName'].toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: VendorTheme.indigoLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Current Available Stock', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: VendorTheme.navy)),
+                            Text('${inv['stock']} units', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: VendorTheme.indigo)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: true, icon: Icon(Icons.add_circle_outline, size: 16), label: Text('Add Stock (+)')),
+                          ButtonSegment(value: false, icon: Icon(Icons.remove_circle_outline, size: 16), label: Text('Reduce (-)')),
+                        ],
+                        selected: {isAdd},
+                        onSelectionChanged: (s) => setState(() => isAdd = s.first),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: deltaCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Quantity (units)'),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: reasonCtrl,
+                        decoration: const InputDecoration(labelText: 'Reason for update'),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () async {
+                                final qty = int.tryParse(deltaCtrl.text.trim()) ?? 0;
+                                if (qty <= 0) return;
+                                final err = await ref.read(vendorOpsProvider.notifier).adjustInventory(
+                                      inv['foodItemId'].toString(),
+                                      isAdd ? qty : -qty,
+                                      reasonCtrl.text.trim().isEmpty ? 'Manual adjustment' : reasonCtrl.text.trim(),
+                                    );
+                                if (ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                  if (err != null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                                  }
+                                }
+                              },
+                              child: const Text('Apply Update'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -307,45 +447,43 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (_, __) => [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: 114,
-              backgroundColor: VendorTheme.navy,
-              foregroundColor: Colors.white,
-              flexibleSpace: FlexibleSpaceBar(
-                background: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(18, 44, 16, 48),
-                  child: Row(
+        body: Column(
+          children: [
+            Container(
+              padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 16, 0),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+              ),
+              child: Column(
+                children: [
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Menu & Live Inventory',
-                            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Manage dishes, pricing & real-time stock',
-                            style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
-                          ),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Menu & Live Inventory',
+                              style: TextStyle(color: Colors.white, fontSize: 19.5, fontWeight: FontWeight.w900),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Manage dishes, pricing & real-time stock',
+                              style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
+                            ),
+                          ],
+                        ),
                       ),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: VendorTheme.accent,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                         ),
                         onPressed: () => _showFoodModal(context, ops.categories),
                         icon: const Icon(Icons.add_rounded, size: 17),
@@ -353,23 +491,25 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
                       ),
                     ],
                   ),
-                ),
-              ),
-              bottom: const TabBar(
-                indicatorColor: VendorTheme.accent,
-                indicatorWeight: 3,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white60,
-                labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                tabs: [
-                  Tab(text: 'Menu Catalog'),
-                  Tab(text: 'Live Inventory'),
+                  const SizedBox(height: 10),
+                  const TabBar(
+                    dividerColor: Colors.transparent,
+                    indicatorColor: VendorTheme.accent,
+                    indicatorWeight: 3,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.white60,
+                    labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    tabs: [
+                      Tab(text: 'Menu Catalog'),
+                      Tab(text: 'Live Inventory'),
+                    ],
+                  ),
                 ],
               ),
             ),
-          ],
-          body: TabBarView(
-            children: [
+            Expanded(
+              child: TabBarView(
+                children: [
               // TAB 1: MENU CATALOG
               RefreshIndicator(
                 onRefresh: () => ref.read(vendorOpsProvider.notifier).refreshAll(),
@@ -823,7 +963,9 @@ class _VendorFoodInventoryScreenState extends ConsumerState<VendorFoodInventoryS
           ],
         ),
       ),
-    ),
+          ],
+        ),
+      ),
     );
   }
 }
