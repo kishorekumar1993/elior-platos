@@ -686,23 +686,74 @@ class _VendorOrderCard extends ConsumerWidget {
     final ctrl = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reject Order ${order['id']}'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(
-            labelText: 'Rejection Reason (mandatory)',
-            hintText: 'e.g., Item out of stock, kitchen closed',
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+                decoration: const BoxDecoration(
+                  color: VendorTheme.navy,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cancel_outlined, color: VendorTheme.danger, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Reject Order ${order['id']}',
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: ctrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Rejection Reason (mandatory)',
+                        hintText: 'e.g., Item out of stock, kitchen closed',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.danger),
+                            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                            child: const Text('Confirm Reject'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.danger),
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Confirm Reject'),
-          ),
-        ],
       ),
     );
     if (reason != null && reason.isNotEmpty) {
@@ -717,24 +768,89 @@ class _VendorOrderCard extends ConsumerWidget {
     final ctrl = TextEditingController();
     final otp = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Handover Order ${order['id']}'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: 'Employee Pickup OTP (Expected: ${order['pickupOtp']})',
-            hintText: 'Enter 4-digit OTP or leave blank',
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 14, 12, 14),
+                decoration: const BoxDecoration(
+                  color: VendorTheme.navy,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, color: Color(0xFF2DD4BF), size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Handover Order ${order['id']}',
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: VendorTheme.tealLight,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Expected Pickup OTP', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: VendorTheme.navy)),
+                          Text('${order['pickupOtp']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: VendorTheme.teal, letterSpacing: 3)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: ctrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Enter Employee Pickup OTP',
+                        hintText: '4-digit OTP or leave blank',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.teal),
+                            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                            child: const Text('Complete'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: VendorTheme.teal),
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Complete Handover'),
-          ),
-        ],
       ),
     );
     if (otp != null) {

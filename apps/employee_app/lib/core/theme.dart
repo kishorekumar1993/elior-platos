@@ -12,6 +12,7 @@ class PlatosTheme {
   static const Color warning = Color(0xFFD97706);
   static const Color bg = Color(0xFFF8FAFC);
   static const Color border = Color(0xFFE2E8F0);
+  static const Color inputBorder = Color(0xFFCBD5E1);
   static const Color muted = Color(0xFF64748B);
 
   static ThemeData get light {
@@ -22,6 +23,11 @@ class PlatosTheme {
         primary: accent,
         secondary: navy,
         surface: Colors.white,
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: Colors.white,
+        surfaceContainer: Colors.white,
+        surfaceContainerHigh: Colors.white,
+        surfaceContainerHighest: const Color(0xFFF1F5F9),
       ),
       scaffoldBackgroundColor: bg,
       appBarTheme: const AppBarTheme(
@@ -32,7 +38,7 @@ class PlatosTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: navy,
-          fontSize: 19,
+          fontSize: 18,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.3,
         ),
@@ -45,22 +51,37 @@ class PlatosTheme {
           side: const BorderSide(color: border),
         ),
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        titleTextStyle: const TextStyle(color: navy, fontSize: 17.5, fontWeight: FontWeight.w800, height: 1.25),
+        contentTextStyle: const TextStyle(color: navySoft, fontSize: 13.5),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFFF8FAFC),
+        labelStyle: const TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w600),
+        hintStyle: const TextStyle(fontSize: 13, color: muted),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: border),
+          borderSide: const BorderSide(color: inputBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: border),
+          borderSide: const BorderSide(color: inputBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: accent, width: 1.8),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -68,12 +89,13 @@ class PlatosTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         indicatorColor: accentLight,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);

@@ -17,40 +17,38 @@ class OrdersScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (_, __) => [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: 112,
-              backgroundColor: PlatosTheme.navy,
-              foregroundColor: Colors.white,
-              flexibleSpace: FlexibleSpaceBar(
-                background: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [PlatosTheme.navy, PlatosTheme.navySoft],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(20, 48, 20, 48),
-                  child: Row(
+        body: Column(
+          children: [
+            Container(
+              padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 14, 14, 0),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [PlatosTheme.navy, PlatosTheme.navySoft],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+              ),
+              child: Column(
+                children: [
+                  Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'My Orders',
-                            style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Track live preparation & pickup passes',
-                            style: TextStyle(color: Colors.white70, fontSize: 12.5),
-                          ),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'My Orders',
+                              style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Track live preparation & pickup passes',
+                              style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         onPressed: () => ref.read(ordersProvider.notifier).fetchOrders(),
@@ -59,39 +57,43 @@ class OrdersScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                ),
-              ),
-              bottom: TabBar(
-                indicatorColor: PlatosTheme.accent,
-                indicatorWeight: 3,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white60,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                tabs: [
-                  Tab(text: 'Active ($activeCount)'),
-                  Tab(text: 'History ($pastCount)'),
+                  const SizedBox(height: 10),
+                  TabBar(
+                    dividerColor: Colors.transparent,
+                    indicatorColor: PlatosTheme.accent,
+                    indicatorWeight: 3,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.white60,
+                    labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    tabs: [
+                      Tab(text: 'Active ($activeCount)'),
+                      Tab(text: 'History ($pastCount)'),
+                    ],
+                  ),
                 ],
               ),
             ),
+            Expanded(
+              child: ordersState.loading && ordersState.orders.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : TabBarView(
+                      children: [
+                        _OrderList(
+                          orders: ordersState.activeOrders,
+                          emptyTitle: 'No active orders right now',
+                          emptySubtitle: 'Hungry? Browse today’s cafeteria menu and place an order.',
+                          isActiveTab: true,
+                        ),
+                        _OrderList(
+                          orders: ordersState.pastOrders,
+                          emptyTitle: 'No past orders yet',
+                          emptySubtitle: 'Your completed and cancelled orders will appear here.',
+                          isActiveTab: false,
+                        ),
+                      ],
+                    ),
+            ),
           ],
-          body: ordersState.loading && ordersState.orders.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : TabBarView(
-                  children: [
-                    _OrderList(
-                      orders: ordersState.activeOrders,
-                      emptyTitle: 'No active orders right now',
-                      emptySubtitle: 'Hungry? Browse today’s cafeteria menu and place an order.',
-                      isActiveTab: true,
-                    ),
-                    _OrderList(
-                      orders: ordersState.pastOrders,
-                      emptyTitle: 'No past orders yet',
-                      emptySubtitle: 'Your completed and cancelled orders will appear here.',
-                      isActiveTab: false,
-                    ),
-                  ],
-                ),
         ),
       ),
     );
