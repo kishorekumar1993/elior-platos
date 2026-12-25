@@ -7,6 +7,69 @@ class VendorDashboardScreen extends ConsumerWidget {
   final void Function(int tabIndex) onNavigateToTab;
   const VendorDashboardScreen({super.key, required this.onNavigateToTab});
 
+  void _showNotificationsSheet(BuildContext context, WidgetRef ref) {
+    final notifs = ref.read(vendorOpsProvider).notifications;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+        shrinkWrap: true,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Kitchen Alerts & Notifications', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              TextButton(
+                onPressed: () {
+                  ref.read(vendorOpsProvider.notifier).refreshAll();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (notifs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text('No kitchen alerts yet.', style: TextStyle(color: VendorTheme.muted)),
+              ),
+            )
+          else
+            ...notifs.take(15).map((n) {
+              final unread = n['isRead'] != true;
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                leading: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: unread ? VendorTheme.accentLight : VendorTheme.bg,
+                  child: Icon(
+                    Icons.notifications_active_rounded,
+                    size: 18,
+                    color: unread ? VendorTheme.accent : VendorTheme.muted,
+                  ),
+                ),
+                title: Text(
+                  n['title']?.toString() ?? 'Kitchen Alert',
+                  style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5),
+                ),
+                subtitle: Text(n['body']?.toString() ?? '', style: const TextStyle(fontSize: 12, color: VendorTheme.muted)),
+                onTap: () {
+                  if (n['id'] != null) {
+                    ref.read(vendorOpsProvider.notifier).markNotificationRead(n['id'].toString());
+                  }
+                  Navigator.pop(ctx);
+                  onNavigateToTab(1);
+                },
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(vendorAuthProvider);
@@ -76,6 +139,15 @@ class VendorDashboardScreen extends ConsumerWidget {
                                 style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 12),
                               ),
                             ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Kitchen Notifications',
+                          onPressed: () => _showNotificationsSheet(context, ref),
+                          icon: Badge(
+                            isLabelVisible: ops.unreadNotificationCount > 0,
+                            label: Text('${ops.unreadNotificationCount}'),
+                            child: const Icon(Icons.notifications_outlined, color: Colors.white),
                           ),
                         ),
                         IconButton(
@@ -157,6 +229,35 @@ class VendorDashboardScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  if (ops.liveBanner != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: VendorTheme.indigoLight,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: VendorTheme.indigo.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.notifications_active_rounded, color: VendorTheme.indigo, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              ops.liveBanner!,
+                              style: const TextStyle(color: VendorTheme.navy, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => ref.read(vendorOpsProvider.notifier).clearLiveBanner(),
+                            icon: const Icon(Icons.close, size: 18, color: VendorTheme.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
                   if (lowStockCount > 0) ...[
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
@@ -291,6 +392,16 @@ class VendorDashboardScreen extends ConsumerWidget {
                   ),
 
                   const SizedBox(height: 18),
+                  // Visual Order Breakdown Chart
+                  _KitchenOrderChartCard(
+                    newCount: countStatus('NEW'),
+                    prepCount: countStatus('ACCEPTED') + countStatus('PREPARING'),
+                    readyCount: countStatus('READY FOR PICKUP'),
+                    completedCount: countStatus('COMPLETED'),
+                    rejectedCount: countStatus('REJECTED') + countStatus('CANCELLED'),
+                  ),
+
+                  const SizedBox(height: 18),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -390,6 +501,96 @@ class _HeroMiniStat extends StatelessWidget {
             Text(label, style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 10.5, fontWeight: FontWeight.w600)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _KitchenOrderChartCard extends StatelessWidget {
+  final int newCount;
+  final int prepCount;
+  final int readyCount;
+  final int completedCount;
+  final int rejectedCount;
+
+  const _KitchenOrderChartCard({
+    required this.newCount,
+    required this.prepCount,
+    required this.readyCount,
+    required this.completedCount,
+    required this.rejectedCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final total = newCount + prepCount + readyCount + completedCount + rejectedCount;
+    final segments = [
+      ('New', newCount, VendorTheme.accent),
+      ('In Prep', prepCount, VendorTheme.indigo),
+      ('Ready', readyCount, VendorTheme.warning),
+      ('Completed', completedCount, VendorTheme.teal),
+      ('Rejected', rejectedCount, VendorTheme.danger),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: VendorTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Order Fulfillment Chart', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: VendorTheme.navy)),
+              Text('$total total orders', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: VendorTheme.muted)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (total == 0)
+            const Text('No orders yet — chart updates live as orders arrive.',
+                style: TextStyle(color: VendorTheme.muted, fontSize: 12.5))
+          else ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                height: 14,
+                child: Row(
+                  children: segments
+                      .where((s) => s.$2 > 0)
+                      .map((s) => Expanded(
+                            flex: s.$2,
+                            child: Container(color: s.$3),
+                          ))
+                      .toList(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 14,
+              runSpacing: 8,
+              children: segments
+                  .map((s) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(color: s.$3, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 5),
+                          Text('${s.$1}: ${s.$2}',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: VendorTheme.navy)),
+                        ],
+                      ))
+                  .toList(),
+            ),
+          ],
+        ],
       ),
     );
   }

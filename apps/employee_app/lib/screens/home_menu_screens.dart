@@ -23,11 +23,88 @@ class HomeScreen extends ConsumerWidget {
     }
   }
 
+  void _showNotificationsSheet(BuildContext context, WidgetRef ref) {
+    final notifs = ref.read(notificationsProvider).items;
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => ListView(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+        shrinkWrap: true,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Notifications & Alerts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              TextButton(
+                onPressed: () {
+                  ref.read(notificationsProvider.notifier).fetchNotifications();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (notifs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text('No notifications yet. Order updates will appear here.',
+                    style: TextStyle(color: PlatosTheme.muted)),
+              ),
+            )
+          else
+            ...notifs.take(15).map((n) {
+              final unread = n['isRead'] != true;
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                leading: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: unread ? PlatosTheme.accentLight : PlatosTheme.bg,
+                  child: Icon(
+                    Icons.notifications_active_rounded,
+                    size: 18,
+                    color: unread ? PlatosTheme.accent : PlatosTheme.muted,
+                  ),
+                ),
+                title: Text(
+                  n['title']?.toString() ?? 'Order Update',
+                  style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  n['body']?.toString() ?? '',
+                  style: const TextStyle(fontSize: 12, color: PlatosTheme.muted),
+                ),
+                trailing: unread
+                    ? Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(color: PlatosTheme.accent, shape: BoxShape.circle),
+                      )
+                    : null,
+                onTap: () {
+                  if (n['id'] != null) {
+                    ref.read(notificationsProvider.notifier).markRead(n['id'].toString());
+                  }
+                  Navigator.pop(ctx);
+                  if (n['referenceId'] != null) {
+                    context.push('/orders/${n['referenceId']}');
+                  }
+                },
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final catalog = ref.watch(catalogProvider);
     final orders = ref.watch(ordersProvider);
+    final notifs = ref.watch(notificationsProvider);
     final user = auth.user ?? {};
 
     final featured = catalog.foodItems.where((i) => i['isFeatured'] == true).toList();
@@ -40,10 +117,11 @@ class HomeScreen extends ConsumerWidget {
         onRefresh: () async {
           await ref.read(catalogProvider.notifier).refreshFoodItems();
           await ref.read(ordersProvider.notifier).fetchOrders();
+          await ref.read(notificationsProvider.notifier).fetchNotifications();
         },
         child: CustomScrollView(
           slivers: [
-            // Gradient App Header with Cafeteria Selector
+            // Gradient App Header with Cafeteria Selector, Notification Bell & Quick Search
             SliverToBoxAdapter(
               child: Container(
                 padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 18, 20),
@@ -53,7 +131,7 @@ class HomeScreen extends ConsumerWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,15 +163,26 @@ class HomeScreen extends ConsumerWidget {
                           ),
                         ),
                         IconButton(
+                          tooltip: 'Notifications',
+                          onPressed: () => _showNotificationsSheet(context, ref),
+                          icon: Badge(
+                            isLabelVisible: notifs.unreadCount > 0,
+                            label: Text('${notifs.unreadCount}'),
+                            child: const Icon(Icons.notifications_outlined, color: Colors.white),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Refresh',
                           onPressed: () {
                             ref.read(catalogProvider.notifier).refreshFoodItems();
                             ref.read(ordersProvider.notifier).fetchOrders();
+                            ref.read(notificationsProvider.notifier).fetchNotifications();
                           },
                           icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                       decoration: BoxDecoration(
@@ -128,6 +217,28 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => context.go('/menu'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.search_rounded, color: PlatosTheme.muted, size: 20),
+                            SizedBox(width: 10),
+                            Text(
+                              'Search dishes, combos, beverages...',
+                              style: TextStyle(color: PlatosTheme.muted, fontSize: 13.5, fontWeight: FontWeight.w500),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -137,6 +248,36 @@ class HomeScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  // Live Push Notification Banner
+                  if (notifs.liveBanner != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: PlatosTheme.tealLight,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: PlatosTheme.teal.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.notifications_active_rounded, color: PlatosTheme.teal, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              notifs.liveBanner!,
+                              style: const TextStyle(color: PlatosTheme.navy, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => ref.read(notificationsProvider.notifier).clearBanner(),
+                            icon: const Icon(Icons.close, size: 18, color: PlatosTheme.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
                   // Live Active Order Tracker
                   if (activeOrder != null) ...[
                     _ActiveOrderBanner(order: activeOrder),

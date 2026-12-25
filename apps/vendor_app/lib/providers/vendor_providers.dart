@@ -52,7 +52,12 @@ class VendorAuthNotifier extends StateNotifier<VendorAuthState> {
       ref.read(vendorRealtimeProvider).connect(
             baseUrl: ref.read(vendorBaseUrlProvider),
             token: token,
-            onOrderEvent: (_) => ref.read(vendorOpsProvider.notifier).refreshAll(),
+            onOrderEvent: (evt) {
+              final id = evt['orderId']?.toString() ?? '';
+              final st = evt['status']?.toString() ?? 'NEW';
+              ref.read(vendorOpsProvider.notifier).setLiveBanner('Order $id • $st');
+              ref.read(vendorOpsProvider.notifier).refreshAll();
+            },
           );
 
       // Register FCM in background without blocking login
@@ -97,7 +102,9 @@ class VendorOpsState {
   final List<Map<String, dynamic>> foodItems;
   final List<Map<String, dynamic>> inventory;
   final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> notifications;
   final Map<String, dynamic>? report;
+  final String? liveBanner;
   final String? error;
 
   const VendorOpsState({
@@ -106,9 +113,13 @@ class VendorOpsState {
     this.foodItems = const [],
     this.inventory = const [],
     this.categories = const [],
+    this.notifications = const [],
     this.report,
+    this.liveBanner,
     this.error,
   });
+
+  int get unreadNotificationCount => notifications.where((n) => n['isRead'] != true).length;
 
   VendorOpsState copyWith({
     bool? loading,
@@ -116,7 +127,9 @@ class VendorOpsState {
     List<Map<String, dynamic>>? foodItems,
     List<Map<String, dynamic>>? inventory,
     List<Map<String, dynamic>>? categories,
+    List<Map<String, dynamic>>? notifications,
     Map<String, dynamic>? report,
+    String? liveBanner,
     String? error,
   }) {
     return VendorOpsState(
@@ -125,7 +138,9 @@ class VendorOpsState {
       foodItems: foodItems ?? this.foodItems,
       inventory: inventory ?? this.inventory,
       categories: categories ?? this.categories,
+      notifications: notifications ?? this.notifications,
       report: report ?? this.report,
+      liveBanner: liveBanner ?? this.liveBanner,
       error: error,
     );
   }
@@ -134,6 +149,31 @@ class VendorOpsState {
 class VendorOpsNotifier extends StateNotifier<VendorOpsState> {
   final Ref ref;
   VendorOpsNotifier(this.ref) : super(const VendorOpsState());
+
+  void setLiveBanner(String msg) {
+    state = state.copyWith(liveBanner: msg);
+  }
+
+  void clearLiveBanner() {
+    state = VendorOpsState(
+      loading: state.loading,
+      orders: state.orders,
+      foodItems: state.foodItems,
+      inventory: state.inventory,
+      categories: state.categories,
+      notifications: state.notifications,
+      report: state.report,
+      liveBanner: null,
+      error: state.error,
+    );
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    try {
+      await ref.read(vendorApiProvider).dio.patch('/notifications/$id/read');
+      await refreshAll();
+    } catch (_) {}
+  }
 
   Future<void> refreshAll() async {
     state = state.copyWith(loading: true, error: null);
@@ -145,6 +185,7 @@ class VendorOpsNotifier extends StateNotifier<VendorOpsState> {
         api.dio.get('/inventory'),
         api.dio.get('/categories'),
         api.dio.get('/reports/overview'),
+        api.dio.get('/notifications'),
       ]);
       state = VendorOpsState(
         loading: false,
@@ -153,6 +194,8 @@ class VendorOpsNotifier extends StateNotifier<VendorOpsState> {
         inventory: List<Map<String, dynamic>>.from(responses[2].data['data']),
         categories: List<Map<String, dynamic>>.from(responses[3].data['data']),
         report: Map<String, dynamic>.from(responses[4].data['data']),
+        notifications: List<Map<String, dynamic>>.from(responses[5].data['data'] ?? []),
+        liveBanner: state.liveBanner,
       );
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());

@@ -61,8 +61,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       ref.read(realtimeServiceProvider).connect(
             baseUrl: ref.read(baseUrlProvider),
             token: token,
-            onOrderUpdate: (_) {
+            onOrderUpdate: (evt) {
               ref.read(ordersProvider.notifier).fetchOrders();
+              ref.read(notificationsProvider.notifier).fetchNotifications();
+              final status = evt['status']?.toString() ?? 'updated';
+              final orderId = evt['orderId']?.toString() ?? '';
+              ref.read(notificationsProvider.notifier).pushBanner('Order $orderId is now $status');
             },
             onFoodUpdate: (_) {
               ref.read(catalogProvider.notifier).refreshFoodItems();
@@ -82,6 +86,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ref.read(catalogProvider.notifier).loadInitial(user['cafeteriaId']),
         ref.read(cartProvider.notifier).fetchCart(),
         ref.read(ordersProvider.notifier).fetchOrders(),
+        ref.read(notificationsProvider.notifier).fetchNotifications(),
       ]);
       return true;
     } on DioException catch (e) {
@@ -386,3 +391,45 @@ class OrdersNotifier extends StateNotifier<OrdersState> {
 }
 
 final ordersProvider = StateNotifierProvider<OrdersNotifier, OrdersState>((ref) => OrdersNotifier(ref));
+
+class NotificationsState {
+  final List<Map<String, dynamic>> items;
+  final String? liveBanner;
+
+  const NotificationsState({this.items = const [], this.liveBanner});
+
+  int get unreadCount => items.where((n) => n['isRead'] != true).length;
+}
+
+class NotificationsNotifier extends StateNotifier<NotificationsState> {
+  final Ref ref;
+  NotificationsNotifier(this.ref) : super(const NotificationsState());
+
+  Future<void> fetchNotifications() async {
+    try {
+      final res = await ref.read(apiClientProvider).dio.get('/notifications');
+      state = NotificationsState(
+        items: List<Map<String, dynamic>>.from(res.data['data'] ?? []),
+        liveBanner: state.liveBanner,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> markRead(String id) async {
+    try {
+      await ref.read(apiClientProvider).dio.patch('/notifications/$id/read');
+      await fetchNotifications();
+    } catch (_) {}
+  }
+
+  void pushBanner(String message) {
+    state = NotificationsState(items: state.items, liveBanner: message);
+  }
+
+  void clearBanner() {
+    state = NotificationsState(items: state.items, liveBanner: null);
+  }
+}
+
+final notificationsProvider =
+    StateNotifierProvider<NotificationsNotifier, NotificationsState>((ref) => NotificationsNotifier(ref));

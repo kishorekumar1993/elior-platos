@@ -10,6 +10,7 @@ import {
   PieChart,
   Pie,
   Cell,
+  Legend,
 } from 'recharts';
 import { RefreshCw, TrendingUp, Users, Store, Building2, Utensils, ShoppingBag } from 'lucide-react';
 import api from '../api/client';
@@ -107,16 +108,23 @@ export default function DashboardPage() {
         <div className="card">
           <h3 style={{ margin: '0 0 14px', fontSize: 15.5 }}>Order Status Distribution</h3>
           <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label>
-                  {statusData.map((entry, idx) => (
-                    <Cell key={entry.name} fill={COLORS[idx % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            {statusData.length === 0 ? (
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                No order status data yet.
+              </div>
+            ) : (
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie data={statusData} dataKey="value" nameKey="name" cx="50%" cy="46%" innerRadius={48} outerRadius={82} paddingAngle={3}>
+                    {statusData.map((entry, idx) => (
+                      <Cell key={entry.name} fill={COLORS[idx % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend verticalAlign="bottom" height={36} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
